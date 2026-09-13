@@ -5,7 +5,6 @@ import React from "react";
 
 // Custom imports
 import Publication from "../../../interfaces/Publication.ts";
-import MaterialUICopyField from "../../../dynamic-forms/renderer/mui/MaterialUICopyField.tsx";
 import {
     Box,
     Divider,
@@ -43,7 +42,11 @@ export default function PublicationList({
             bibtex: null,
             created: null,
         };
-        ["semanticscholar", "crossref"].forEach((source: string) => {
+        const sources: PublicationDetails["source"][] =
+            publication.type === "doi"
+                ? ["semanticscholar", "crossref", "bibtex"]
+                : ["bibtex", "semanticscholar", "crossref"];
+        sources.forEach((source: PublicationDetails["source"]) => {
             publication.details.forEach((detailsItem: PublicationDetails) => {
                 if (detailsItem.source === source) {
                     if (details.title === null) {
@@ -66,6 +69,8 @@ export default function PublicationList({
                     }
                     if (details.citation_count === null) {
                         details.citation_count = detailsItem.citation_count;
+                    }
+                    if (details.created === null) {
                         details.created = detailsItem.created;
                         details.source = detailsItem.source;
                     }
@@ -85,123 +90,122 @@ export default function PublicationList({
         <List>
             {publications.map((publication: Publication, index: number) => {
                 const details: PublicationDetails = mergeDetails(publication);
-                if (publication.type === "doi") {
-                    const secondary: string[] = [];
-                    if (details.authors.length > 0) {
-                        secondary.push(details.authors.join(", "));
-                    }
-                    let next: string = "";
-                    if (details.journal !== null) {
-                        next += details.journal;
-                    } else if (details.venue !== null) {
-                        next += details.venue;
-                    }
-                    if (details.year !== null) {
-                        next +=
-                            next.length > 0
-                                ? " • " + details.year.toString()
-                                : details.year.toString();
-                    }
-                    if (details.publisher !== null) {
-                        next +=
-                            next.length > 0
-                                ? " • " + details.publisher
-                                : details.publisher;
-                    }
-                    if (next.length > 0) {
-                        secondary.push(next);
-                    }
-                    if (details.citation_count !== null) {
-                        secondary.push(
-                            "Cited by " +
-                                details.citation_count.toString() +
-                                (details.created !== null
-                                    ? " (fetched on " +
-                                      isoToLocaleString(details.created) +
-                                      " from " +
-                                      details.source +
-                                      ")"
-                                    : " (fetched from " + details.source + ")")
-                        );
-                    }
-                    return (
-                        <React.Fragment key={index}>
-                            {index === 0 ? (
-                                ""
-                            ) : (
-                                <Divider component="li" sx={{ ml: 2 }} />
-                            )}
-                            <ListItem>
-                                <ListItemText
-                                    primary={
+                const secondary: string[] = [];
+                if (details.authors.length > 0) {
+                    secondary.push(details.authors.join(", "));
+                }
+                let next: string = "";
+                if (details.journal !== null) {
+                    next += details.journal;
+                } else if (details.venue !== null) {
+                    next += details.venue;
+                }
+                if (details.year !== null) {
+                    next +=
+                        next.length > 0
+                            ? " • " + details.year.toString()
+                            : details.year.toString();
+                }
+                if (details.publisher !== null) {
+                    next +=
+                        next.length > 0
+                            ? " • " + details.publisher
+                            : details.publisher;
+                }
+                if (next.length > 0) {
+                    secondary.push(next);
+                }
+                if (details.citation_count !== null) {
+                    secondary.push(
+                        "Cited by " +
+                            details.citation_count.toString() +
+                            (details.created !== null
+                                ? " (fetched on " +
+                                  isoToLocaleString(details.created) +
+                                  " from " +
+                                  details.source +
+                                  ")"
+                                : " (fetched from " + details.source + ")")
+                    );
+                }
+
+                const title =
+                    details.title ??
+                    (publication.type === "doi"
+                        ? "https://doi.org/" + publication.content
+                        : "Untitled publication");
+
+                return (
+                    <React.Fragment
+                        key={publication._id ?? `${publication.type}-${index}`}
+                    >
+                        {index === 0 ? (
+                            ""
+                        ) : (
+                            <Divider component="li" sx={{ ml: 2 }} />
+                        )}
+                        <ListItem>
+                            <ListItemText
+                                slotProps={{
+                                    secondary: {
+                                        component: "div",
+                                    },
+                                }}
+                                primary={
+                                    publication.type === "doi" ? (
                                         <a
                                             href={
                                                 "https://doi.org/" +
                                                 publication.content
                                             }
                                             target="_blank"
+                                            rel="noreferrer"
                                             style={{
                                                 textDecoration: "none",
                                                 color: theme.palette.primary
                                                     .main,
                                             }}
                                         >
-                                            {details.title === null
-                                                ? "https://doi.org/" +
-                                                  publication.content
-                                                : details.title}
+                                            {title}
                                         </a>
-                                    }
-                                    secondary={
-                                        <>
-                                            {secondary.map(
-                                                (
-                                                    line: string,
-                                                    index: number
-                                                ) => {
-                                                    return (
-                                                        <React.Fragment
-                                                            key={index}
-                                                        >
-                                                            {index > 0 ? (
-                                                                <br />
-                                                            ) : (
-                                                                ""
-                                                            )}
-                                                            {line}
-                                                        </React.Fragment>
-                                                    );
-                                                }
-                                            )}
-                                            {details.abstract === null ? (
-                                                ""
-                                            ) : (
-                                                <Box sx={{ mt: 1 }}>
-                                                    <ExpandableText
-                                                        content={
-                                                            details.abstract
-                                                        }
-                                                    />
-                                                </Box>
-                                            )}
-                                        </>
-                                    }
-                                />
-                            </ListItem>
-                        </React.Fragment>
-                    );
-                } else if (publication.type === "bibtex") {
-                    return (
-                        <MaterialUICopyField
-                            config={{
-                                type: "copyitem",
-                                id: "bibtex",
-                                value: publication.content,
-                            }}
-                        />
-                    );
-                }
-                return <></>;
+                                    ) : (
+                                        title
+                                    )
+                                }
+                                secondary={
+                                    <>
+                                        {secondary.map(
+                                            (
+                                                line: string,
+                                                secondaryIndex: number
+                                            ) => (
+                                                <React.Fragment
+                                                    key={secondaryIndex}
+                                                >
+                                                    {secondaryIndex > 0 ? (
+                                                        <br />
+                                                    ) : (
+                                                        ""
+                                                    )}
+                                                    {line}
+                                                </React.Fragment>
+                                            )
+                                        )}
+                                        {details.abstract === null ? (
+                                            ""
+                                        ) : (
+                                            <Box sx={{ mt: 1 }}>
+                                                <ExpandableText
+                                                    content={details.abstract}
+                                                />
+                                            </Box>
+                                        )}
+                                    </>
+                                }
+                            />
+                        </ListItem>
+                    </React.Fragment>
+                );
             })}
         </List>
     );

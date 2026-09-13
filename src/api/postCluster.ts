@@ -11,6 +11,7 @@ export default async function postCluster(cluster: Cluster): Promise<boolean> {
         cluster_id: cluster._id ? cluster._id : null,
         item_id: cluster.id,
         name: cluster.name,
+        is_active: cluster.is_active,
     });
     return call.statusCode === 200 && call.value !== null
         ? call.value.result

@@ -17,8 +17,11 @@ export default function PageRouter({
 }): React.ReactElement {
     return (
         <Routes>
-            <Route path="" element={<Dashboard />} />
-            <Route path="dashboard" element={<Dashboard />} />
+            <Route path="" element={<Dashboard navigationItems={items} />} />
+            <Route
+                path="dashboard"
+                element={<Dashboard navigationItems={items} />}
+            />
             <Route path="settings" element={<Settings />} />
             {items.map((item: NavigationItem) => {
                 if (item.keyword?.startsWith("service")) {

@@ -1,0 +1,12 @@
+.dataSnackSelector {
+    cursor: pointer;
+}
+
+.dataSnackSelector:hover .dataSnackSelectorItem {
+    opacity: 0.6;
+}
+
+.dataSnackSelector:hover .dataSnackSelectorItem,
+.dataSnackSelector:hover div {
+    cursor: pointer !important;
+}

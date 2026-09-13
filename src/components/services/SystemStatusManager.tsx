@@ -201,14 +201,16 @@ export default function SystemStatusManager(): React.ReactElement {
     const centralServices: SystemStatusService[] = services.filter(
         (service: SystemStatusService) => service.domain === "central_services"
     );
-    const clusterSections = clusters.map((cluster: Cluster) => ({
-        cluster,
-        services: services.filter(
-            (service: SystemStatusService) =>
-                service.domain === "cluster" &&
-                service.cluster_id === cluster.id
-        ),
-    }));
+    const clusterSections = clusters
+        .filter((cluster: Cluster) => cluster.is_active)
+        .map((cluster: Cluster) => ({
+            cluster,
+            services: services.filter(
+                (service: SystemStatusService) =>
+                    service.domain === "cluster" &&
+                    service.cluster_id === cluster.id
+            ),
+        }));
 
     const serviceOptions = buildServiceOptions(services, clusters).filter(
         (service) => service.id.length > 0

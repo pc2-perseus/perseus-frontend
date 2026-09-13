@@ -96,6 +96,10 @@ export default function LimitCard({
         );
     }
 
+    function closeAddLimitDialog() {
+        setOpenDialog(false);
+    }
+
     function addLimitValue() {
         currentValues.push(newLimitValue);
         setCurrentValues(
@@ -291,6 +295,9 @@ export default function LimitCard({
                     </Stack>
                 </DialogContent>
                 <DialogActions>
+                    <Button onClick={closeAddLimitDialog} variant="outlined">
+                        Back
+                    </Button>
                     <Button variant="contained" onClick={addLimitValue}>
                         Add limit
                     </Button>

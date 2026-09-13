@@ -5,8 +5,6 @@ import React from "react";
 import {
     Box,
     Button,
-    Card,
-    CardContent,
     Dialog,
     DialogActions,
     DialogContent,
@@ -33,27 +31,25 @@ import ResourceCard from "./ResourceCard.tsx";
 import LimitCard from "./LimitCard.tsx";
 import Limit from "../../../interfaces/Limit.ts";
 import getProjectEditOptions from "../../../api/project-edit/getProjectEditOptions.ts";
-import TextFieldProjectAttribute from "./TextFieldProjectAttribute.tsx";
-import ScientificFieldsSelector from "./ScientificFieldsSelector.tsx";
-import ActiveSelector from "./ActiveSelector.tsx";
-import RuntimeSelector from "./RuntimeSelector.tsx";
 import Person from "../../../interfaces/Person.ts";
-import PersonSelector from "./PersonSelector.tsx";
 import Institute from "../../../interfaces/Institute.ts";
 import Organization from "../../../interfaces/Organization.ts";
-import AffiliationSelector from "./AffiliationSelector.tsx";
 import ResourceValue from "../../../interfaces/ResourceValue.ts";
 
-// Other imports
-import { Dayjs } from "dayjs";
 import projectDiff from "../../../utils/projectDiff.ts";
 import LimitValue from "../../../interfaces/LimitValue.ts";
-import StatesSelector from "./StatesSelector.tsx";
 import editProject from "../../../api/project-edit/editProject.ts";
 import PageBackdrop from "../../PageBackdrop.tsx";
 import LoadingBar from "../../LoadingBar.tsx";
 import ResourcePriority from "../../../interfaces/ResourcePriority.ts";
 import getPriorities from "../../../api/resource-priorities/getPriorities.ts";
+import GeneralCard from "./cards/GeneralCard.tsx";
+import LinksCard from "./cards/LinksCard.tsx";
+import RuntimeCard from "./cards/RuntimeCard.tsx";
+import SourceCard from "./cards/SourceCard.tsx";
+import StateCard from "./cards/StateCard.tsx";
+import FundingCard from "./cards/FundingCard.tsx";
+import PublicInformationSummaryCard from "./cards/PublicInformationSummaryCard.tsx";
 
 export default function ProjectEdit({
     projectId,
@@ -225,275 +221,39 @@ export default function ProjectEdit({
                     </Grid>
                 </Grid>
 
-                <Card sx={{ my: 2 }}>
-                    <CardContent>
-                        <Typography variant="h5" sx={{ mb: 2 }}>
-                            Source
-                        </Typography>
-                        <Grid container spacing={2}>
-                            <Grid size={{ xs: 12, md: 6 }}>
-                                <TextFieldProjectAttribute
-                                    label="Source"
-                                    value={project.source?.name}
-                                    options={options.source_names}
-                                    onChange={(value: string | null) => {
-                                        if (
-                                            value !== null &&
-                                            workingCopy.current !== null &&
-                                            workingCopy.current?.source !== null
-                                        ) {
-                                            workingCopy.current.source.name =
-                                                value;
-                                        }
-                                    }}
-                                />
-                            </Grid>
-                            <Grid size={{ xs: 12, md: 6 }}>
-                                <TextFieldProjectAttribute
-                                    label="Source ID"
-                                    value={project.source?.foreign_id}
-                                    onChange={(value: string | null) => {
-                                        if (
-                                            value !== null &&
-                                            workingCopy.current !== null &&
-                                            workingCopy.current?.source !== null
-                                        ) {
-                                            workingCopy.current.source.foreign_id =
-                                                value;
-                                        }
-                                    }}
-                                />
-                            </Grid>
-                        </Grid>
-                    </CardContent>
-                </Card>
+                <SourceCard
+                    project={project}
+                    sourceNames={options.source_names}
+                    workingCopy={workingCopy}
+                />
 
-                <Card sx={{ my: 2 }}>
-                    <CardContent>
-                        <Typography variant="h5" sx={{ mb: 2 }}>
-                            General
-                        </Typography>
-                        <Grid container spacing={2}>
-                            <Grid size={{ xs: 12, md: 6 }}>
-                                <TextFieldProjectAttribute
-                                    label="Abbreviation"
-                                    value={project.abbreviation}
-                                    onChange={(value: string | null) => {
-                                        if (
-                                            value !== null &&
-                                            workingCopy.current !== null
-                                        ) {
-                                            workingCopy.current.abbreviation =
-                                                value;
-                                        }
-                                    }}
-                                />
-                            </Grid>
+                <GeneralCard
+                    project={project}
+                    projectTypes={options.project_types}
+                    scientificFieldOptions={options.scientific_fields}
+                    workingCopy={workingCopy}
+                />
 
-                            <Grid size={{ xs: 12, md: 6 }}>
-                                <TextFieldProjectAttribute
-                                    label="Type"
-                                    value={project.project_type}
-                                    options={options.project_types}
-                                    onChange={(value: string | null) => {
-                                        if (
-                                            value !== null &&
-                                            workingCopy.current !== null
-                                        ) {
-                                            workingCopy.current.project_type =
-                                                value;
-                                        }
-                                    }}
-                                />
-                            </Grid>
-                            <Grid size={{ xs: 12 }}>
-                                <TextFieldProjectAttribute
-                                    label="Title"
-                                    value={project.title}
-                                    onChange={(value: string | null) => {
-                                        if (
-                                            value !== null &&
-                                            workingCopy.current !== null
-                                        ) {
-                                            workingCopy.current.title = value;
-                                        }
-                                    }}
-                                />
-                            </Grid>
-                            <Grid size={{ xs: 12 }}>
-                                <TextFieldProjectAttribute
-                                    label="Description"
-                                    value={project.description}
-                                    onChange={(value: string | null) => {
-                                        if (
-                                            value !== null &&
-                                            workingCopy.current !== null
-                                        ) {
-                                            workingCopy.current.description =
-                                                value;
-                                        }
-                                    }}
-                                />
-                            </Grid>
-                            <Grid size={{ xs: 12 }}>
-                                <ScientificFieldsSelector
-                                    scientificFields={project.scientific_fields}
-                                    options={options.scientific_fields}
-                                    onChange={(value: ScientificField[]) => {
-                                        if (workingCopy.current !== null) {
-                                            workingCopy.current.scientific_fields =
-                                                value;
-                                        }
-                                    }}
-                                />
-                            </Grid>
-                        </Grid>
-                    </CardContent>
-                </Card>
+                <RuntimeCard
+                    project={project}
+                    calls={options.calls}
+                    workingCopy={workingCopy}
+                />
 
-                <Card sx={{ my: 2 }}>
-                    <CardContent>
-                        <Typography variant="h5" sx={{ mb: 2 }}>
-                            Runtime
-                        </Typography>
-                        <Grid container spacing={2}>
-                            <Grid size={{ xs: 12, md: 6 }}>
-                                <RuntimeSelector
-                                    label="Start (UTC)"
-                                    value={project.start}
-                                    onChange={(value: Dayjs | null) => {
-                                        if (workingCopy.current !== null) {
-                                            workingCopy.current.start =
-                                                value === null
-                                                    ? null
-                                                    : value
-                                                          .toDate()
-                                                          .toISOString();
-                                        }
-                                    }}
-                                />
-                            </Grid>
-                            <Grid size={{ xs: 12, md: 6 }}>
-                                <RuntimeSelector
-                                    label="End (UTC)"
-                                    value={project.end}
-                                    onChange={(value: Dayjs | null) => {
-                                        if (workingCopy.current !== null) {
-                                            workingCopy.current.end =
-                                                value === null
-                                                    ? null
-                                                    : value
-                                                          .toDate()
-                                                          .toISOString();
-                                        }
-                                    }}
-                                />
-                            </Grid>
-                            <Grid size={{ xs: 12, md: 6 }}>
-                                <TextFieldProjectAttribute
-                                    label="Call"
-                                    value={project.call}
-                                    freeSolo
-                                    options={options.calls}
-                                    onChange={(value: string | null) => {
-                                        if (
-                                            value !== null &&
-                                            workingCopy.current !== null
-                                        ) {
-                                            workingCopy.current.call = value;
-                                        }
-                                    }}
-                                />
-                            </Grid>
-                            <Grid size={{ xs: 12, md: 6 }}>
-                                <ActiveSelector
-                                    value={project.is_active}
-                                    onChange={(value: boolean) => {
-                                        if (
-                                            value !== null &&
-                                            workingCopy.current !== null
-                                        ) {
-                                            workingCopy.current.is_active =
-                                                value;
-                                        }
-                                    }}
-                                />
-                            </Grid>
-                        </Grid>
-                    </CardContent>
-                </Card>
+                <FundingCard project={project} workingCopy={workingCopy} />
 
-                <Card sx={{ my: 2 }}>
-                    <CardContent>
-                        <Typography variant="h5" sx={{ mb: 2 }}>
-                            Links
-                        </Typography>
-                        <Grid container spacing={2}>
-                            <Grid size={{ xs: 12, md: 6 }}>
-                                <PersonSelector
-                                    label="Principal Investigator"
-                                    personId={project.principal_investigator_id}
-                                    options={options.persons}
-                                    onChange={(value: Person | null) => {
-                                        if (workingCopy.current !== null) {
-                                            workingCopy.current.principal_investigator_id =
-                                                value === null
-                                                    ? null
-                                                    : value._id;
-                                        }
-                                    }}
-                                />
-                            </Grid>
-                            <Grid size={{ xs: 12, md: 6 }}>
-                                <PersonSelector
-                                    label="Person of Contact"
-                                    personId={project.person_of_contact_id}
-                                    options={options.persons}
-                                    onChange={(value: Person | null) => {
-                                        if (workingCopy.current !== null) {
-                                            workingCopy.current.person_of_contact_id =
-                                                value === null
-                                                    ? null
-                                                    : value._id;
-                                        }
-                                    }}
-                                />
-                            </Grid>
-                            <Grid size={{ xs: 12, md: 6 }}>
-                                <AffiliationSelector
-                                    affiliationId={project.affiliation_id}
-                                    institutes={options.institutes}
-                                    organizations={options.organizations}
-                                    onChange={(value: Institute | null) => {
-                                        if (workingCopy.current !== null) {
-                                            workingCopy.current.affiliation_id =
-                                                value === null ||
-                                                value._id === undefined
-                                                    ? null
-                                                    : value._id;
-                                        }
-                                    }}
-                                />
-                            </Grid>
-                            <Grid size={{ xs: 12, md: 6 }}>
-                                <TextFieldProjectAttribute
-                                    label="Predecessor OID"
-                                    value={project.source?.predecessor_id}
-                                    onChange={(value: string | null) => {
-                                        if (
-                                            value !== null &&
-                                            workingCopy.current !== null &&
-                                            workingCopy.current.source !== null
-                                        ) {
-                                            workingCopy.current.source.predecessor_id =
-                                                value;
-                                        }
-                                    }}
-                                />
-                            </Grid>
-                        </Grid>
-                    </CardContent>
-                </Card>
+                <PublicInformationSummaryCard
+                    project={project}
+                    workingCopy={workingCopy}
+                />
+
+                <LinksCard
+                    project={project}
+                    persons={options.persons}
+                    institutes={options.institutes}
+                    organizations={options.organizations}
+                    workingCopy={workingCopy}
+                />
 
                 <ResourceCard
                     title="Requested resources"
@@ -551,29 +311,11 @@ export default function ProjectEdit({
                     }}
                 />
 
-                <Card sx={{ my: 2 }}>
-                    <CardContent>
-                        <Typography variant="h5" sx={{ mb: 2 }}>
-                            State
-                        </Typography>
-                        <Grid container spacing={2}>
-                            <Grid size={{ xs: 12 }}>
-                                <StatesSelector
-                                    states={
-                                        project.state_machine.current_states
-                                    }
-                                    options={options.states}
-                                    onChange={(value: string[]) => {
-                                        if (workingCopy.current !== null) {
-                                            workingCopy.current.state_machine.current_states =
-                                                value;
-                                        }
-                                    }}
-                                />
-                            </Grid>
-                        </Grid>
-                    </CardContent>
-                </Card>
+                <StateCard
+                    project={project}
+                    states={options.states}
+                    workingCopy={workingCopy}
+                />
 
                 <Box
                     sx={{

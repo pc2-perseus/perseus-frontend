@@ -1,0 +1,27 @@
+.navBarFooter {
+    position: fixed;
+    display: flex;
+    justify-content: space-around;
+    bottom: 0;
+    padding-bottom: 8px;
+    background: inherit;
+    z-index: 999;
+    padding-top: 4px;
+    left: 0;
+}
+
+.navBarFooter a {
+    color: inherit;
+}
+
+.navBarFooterDark a {
+    color: rgba(255, 255, 255, 0.7) !important;
+}
+
+.navBarFooter a:hover {
+    color: rgba(0, 0, 0, 0.5);
+}
+
+.navBarFooterDark a:hover {
+    color: #fff !important;
+}

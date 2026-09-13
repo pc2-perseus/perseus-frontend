@@ -6,6 +6,7 @@ import {
     Box,
     Button,
     Card,
+    Chip,
     Collapse,
     Dialog,
     DialogActions,
@@ -153,7 +154,7 @@ export default function ComputeProjectResourceRow({
         );
 
         return current !== resourceValue.value ? (
-            <span style={{ color: theme.palette.info.main }}>
+            <span style={{ color: theme.palette.primary.main }}>
                 {formattedValue} {resourceUnit}
             </span>
         ) : (
@@ -311,25 +312,51 @@ export default function ComputeProjectResourceRow({
                 }
             }
         );
-        let currentName: string | null = null;
-        priorities.forEach((priority: ResourcePriority) => {
-            if (priority.value === current) {
-                currentName = priority.priority_id;
-            }
-        });
-        if (currentName === null) {
-            currentName = "unknown";
+        const currentPriority: ResourcePriority | undefined = priorities.find(
+            (priority: ResourcePriority) => priority.value === current
+        );
+        const currentName: string =
+            currentPriority?.priority_id !== undefined &&
+            currentPriority.priority_id.trim().length > 0
+                ? currentPriority.priority_id
+                : "unknown";
+        const color: string | null = currentPriority?.indicator_color ?? null;
+        const fallbackChipColor: string = theme.palette.grey[500];
+        const hasValidColor: boolean =
+            color !== null &&
+            color.trim().length > 0 &&
+            typeof CSS !== "undefined" &&
+            typeof CSS.supports === "function" &&
+            CSS.supports("color", color);
+        const chipColor: string =
+            hasValidColor && color !== null ? color : fallbackChipColor;
+
+        let chipTextColor: string =
+            theme.palette.getContrastText(fallbackChipColor);
+        try {
+            chipTextColor = theme.palette.getContrastText(chipColor);
+        } catch {
+            chipTextColor = theme.palette.getContrastText(fallbackChipColor);
         }
 
-        if (resourceValue.priority !== current) {
-            return (
-                <span style={{ color: theme.palette.info.main }}>
-                    {currentName}
-                </span>
-            );
-        }
-
-        return currentName;
+        return (
+            <Chip
+                size="small"
+                label={currentName}
+                variant="filled"
+                sx={{
+                    fontWeight: 500,
+                    backgroundColor: chipColor,
+                    color: chipTextColor,
+                    maxWidth: "100%",
+                    "& .MuiChip-label": {
+                        display: "block",
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                    },
+                }}
+            />
+        );
     }
 
     function activeOverwrites(
@@ -441,7 +468,7 @@ export default function ComputeProjectResourceRow({
                             margin: 0,
                             color: resourceValue.partitions.includes(partition)
                                 ? undefined
-                                : theme.palette.info.main,
+                                : theme.palette.primary.main,
                         }}
                         key={partition}
                     >
@@ -470,7 +497,7 @@ export default function ComputeProjectResourceRow({
         if (activeOverwrites(resourceValue.overwrites).length > 0) {
             return (
                 <InfoIcon
-                    color="info"
+                    color="primary"
                     sx={{
                         fontSize: "1.4em",
                     }}

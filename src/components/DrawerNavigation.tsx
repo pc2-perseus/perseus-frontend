@@ -54,7 +54,7 @@ export default function DrawerNavigation({
     const location = useLocation();
 
     const theme: Theme = useTheme();
-    const expandedDrawerWidth = "270px";
+    const expandedDrawerWidth = "280px";
     const collapsedDrawerWidth = `${theme.spacing(8)}`;
     const drawerTransition = theme.transitions.create("width", {
         easing: isCollapsed

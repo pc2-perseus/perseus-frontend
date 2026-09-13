@@ -1,7 +1,7 @@
 // React imports
 import React, { useEffect, useRef, useState } from "react";
 
-import UserMention from "../../../interfaces/UserMention";
+import UserMention from "../../../../interfaces/UserMention";
 
 // MUI imports
 import {
@@ -22,7 +22,7 @@ import {
 
 // Icon imports
 import AddIcon from "@mui/icons-material/Add";
-import getNoteMentions from "../../../api/getNoteMentions";
+import getNoteMentions from "../../../../api/getNoteMentions";
 
 interface CursorPosition {
     x: number;

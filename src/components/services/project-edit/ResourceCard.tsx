@@ -38,7 +38,6 @@ import Resource from "../../../interfaces/Resource.ts";
 import Cluster from "../../../interfaces/Cluster.ts";
 import ResourceCardRow from "./ResourceCardRow.tsx";
 import clusterMatch from "../../../utils/clusterMatch.ts";
-import resourceMatch from "../../../utils/resourceMatch.ts";
 
 // Other imports
 import dayjs, { Dayjs } from "dayjs";
@@ -49,6 +48,7 @@ import {
     scaledDecimalInputToNumber,
     scaledValueToDecimalString,
 } from "../../../utils/decimalUnits.ts";
+import clampResourceValue from "../../../utils/clampResourceValue.ts";
 
 export default function ResourceCard({
     title,
@@ -71,6 +71,22 @@ export default function ResourceCard({
 }): React.ReactElement {
     const theme = useTheme();
     const isSmallScreen = useMediaQuery(theme.breakpoints.down("sm"));
+    const activeClusterIds = React.useMemo(
+        () =>
+            new Set(
+                clusters
+                    .filter((cluster: Cluster) => cluster.is_active)
+                    .map((cluster: Cluster) => cluster.id)
+            ),
+        [clusters]
+    );
+    const selectableResources = React.useMemo(
+        () =>
+            resources.filter((resource: Resource) =>
+                activeClusterIds.has(resource.cluster_id)
+            ),
+        [activeClusterIds, resources]
+    );
     const [currentValues, setCurrentValues] = React.useState<ResourceValue[]>(
         sortResourceValues(resourceValues, resources, clusters)
     );
@@ -93,7 +109,20 @@ export default function ResourceCard({
         });
     const [newResourceSelection, setNewResourceSelection] =
         React.useState<Resource | null>(null);
+    const [valueClampWarning, setValueClampWarning] = React.useState<
+        "minimum" | "maximum" | null
+    >(null);
+
     function updateResourceValue(value: ResourceValue, index: number) {
+        value.value = clampResourceValue(
+            value.value,
+            selectableResources.find(
+                (resource: Resource) => resource.id === value.resource_id
+            ) ??
+                resources.find(
+                    (resource: Resource) => resource.id === value.resource_id
+                )
+        );
         currentValues[index] = value;
         setCurrentValues(
             JSON.parse(
@@ -116,7 +145,13 @@ export default function ResourceCard({
     }
 
     function addResourceValue() {
-        currentValues.push(newResourceValue);
+        currentValues.push({
+            ...newResourceValue,
+            value: clampResourceValue(
+                newResourceValue.value,
+                newResourceSelection
+            ),
+        });
         setCurrentValues(
             JSON.parse(
                 JSON.stringify(
@@ -141,6 +176,11 @@ export default function ResourceCard({
             blocked: false,
         });
         setNewResourceSelection(null);
+        setValueClampWarning(null);
+    }
+
+    function closeAddResourceDialog() {
+        setOpenDialog(false);
     }
 
     React.useEffect(() => {
@@ -213,9 +253,7 @@ export default function ResourceCard({
             </CardContent>
             <Dialog
                 open={openDialog}
-                onClose={() => {
-                    setOpenDialog(false);
-                }}
+                onClose={closeAddResourceDialog}
                 maxWidth="md"
                 fullWidth
             >
@@ -226,7 +264,11 @@ export default function ResourceCard({
                             renderInput={(params) => (
                                 <TextField label="Resource" {...params} />
                             )}
-                            options={resources}
+                            options={selectableResources}
+                            isOptionEqualToValue={(
+                                option: Resource,
+                                value: Resource
+                            ) => option.id === value.id}
                             getOptionLabel={(option: Resource) =>
                                 clusterMatch(
                                     { resource_id: option.id },
@@ -236,15 +278,30 @@ export default function ResourceCard({
                                 " - " +
                                 option.name
                             }
-                            value={
-                                newResourceValue.resource_id === ""
-                                    ? null
-                                    : resourceMatch(newResourceValue, resources)
-                            }
-                            onChange={(_, value: Resource | null) => {
+                            value={newResourceSelection}
+                            onChange={(_, value: Resource | null, reason) => {
                                 if (value !== null) {
                                     setNewResourceSelection(value);
+                                    setValueClampWarning(null);
                                     newResourceValue.resource_id = value.id;
+                                    newResourceValue.partitions = [
+                                        ...value.default_partitions,
+                                    ];
+                                    newResourceValue.value = clampResourceValue(
+                                        value.default_value ?? 0,
+                                        value
+                                    );
+                                    setNewResourceValue(
+                                        JSON.parse(
+                                            JSON.stringify(newResourceValue)
+                                        )
+                                    );
+                                } else if (reason === "clear") {
+                                    setNewResourceSelection(null);
+                                    setValueClampWarning(null);
+                                    newResourceValue.resource_id = "";
+                                    newResourceValue.partitions = [];
+                                    newResourceValue.value = 0;
                                     setNewResourceValue(
                                         JSON.parse(
                                             JSON.stringify(newResourceValue)
@@ -333,22 +390,54 @@ export default function ResourceCard({
                                 },
                             }}
                             onValueChange={(newValue: string) => {
-                                newResourceValue.value =
+                                const enteredValue =
                                     newResourceSelection === null
                                         ? decimalInputToNumber(newValue)
                                         : scaledDecimalInputToNumber(
                                               newValue,
                                               newResourceSelection.display_unit_factor
                                           );
+                                setValueClampWarning(
+                                    newResourceSelection?.maximum !== null &&
+                                        newResourceSelection?.maximum !==
+                                            undefined &&
+                                        enteredValue >
+                                            newResourceSelection.maximum
+                                        ? "maximum"
+                                        : newResourceSelection?.minimum !==
+                                                null &&
+                                            newResourceSelection?.minimum !==
+                                                undefined &&
+                                            enteredValue <
+                                                newResourceSelection.minimum
+                                          ? "minimum"
+                                          : null
+                                );
+                                newResourceValue.value = clampResourceValue(
+                                    enteredValue,
+                                    newResourceSelection
+                                );
                                 setNewResourceValue(
                                     JSON.parse(JSON.stringify(newResourceValue))
                                 );
                             }}
+                            helperText={
+                                valueClampWarning !== null &&
+                                newResourceSelection !== null
+                                    ? valueClampWarning === "maximum"
+                                        ? `Value is too high. The max value is ${scaledValueToDecimalString(newResourceSelection.maximum ?? 0, newResourceSelection.display_unit_factor)}. Automatically set to max value.`
+                                        : `Value is too low. The minimum value is ${scaledValueToDecimalString(newResourceSelection.minimum ?? 0, newResourceSelection.display_unit_factor)}. Automatically set to minimum value.`
+                                    : undefined
+                            }
+                            error={valueClampWarning !== null}
                             fullWidth
                         />
                     </Stack>
                 </DialogContent>
                 <DialogActions>
+                    <Button onClick={closeAddResourceDialog} variant="outlined">
+                        Back
+                    </Button>
                     <Button variant="contained" onClick={addResourceValue}>
                         Add resource
                     </Button>

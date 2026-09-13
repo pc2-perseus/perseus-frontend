@@ -2556,3 +2556,5 @@ export default function NavigationItemIcon({ icon }: { icon: string | null }) {
 
     return <IconComponent />;
 }
+
+NavigationItemIcon.iconNames = [...Object.keys(iconMap), "Andromeda"];

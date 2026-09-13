@@ -1,0 +1,17 @@
+.parsedMarkdown {
+    color: inherit;
+}
+
+.parsedMarkdown a {
+    text-decoration: underline;
+    color: inherit;
+}
+
+.parsedMarkdown a:hover {
+    opacity: 0.6;
+}
+
+.parsedMarkdown code {
+    display: inline-block;
+    backdrop-filter: contrast(80%);
+}

@@ -1,7 +1,7 @@
 import DatabaseItem from "./DatabaseItem.ts";
 
 export default interface PublicationDetails extends DatabaseItem {
-    source: "semanticscholar" | "crossref";
+    source: "semanticscholar" | "crossref" | "bibtex";
     title: string | null;
     authors: string[];
     abstract: string | null;

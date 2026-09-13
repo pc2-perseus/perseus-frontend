@@ -7,6 +7,8 @@ import Publication from "../interfaces/Publication.ts";
 import DataDeletionPeriod from "../interfaces/DataDeletionPeriod.ts";
 import ResourceValue from "../interfaces/ResourceValue.ts";
 import LimitValue from "../interfaces/LimitValue.ts";
+import Funding from "../interfaces/Funding.ts";
+import publicInformationDiff from "./publicInformationDiff.ts";
 
 function f(
     o:
@@ -354,6 +356,13 @@ export default function projectDiff(
             newValue: newProject.state_machine.current_states,
             repr: (item) => item as string,
         },
+        {
+            name: "Funding",
+            oldValue: oldProject.funding,
+            newValue: newProject.funding,
+            repr: (item) =>
+                `${(item as Funding).agency}/${(item as Funding).identifier}`,
+        },
     ];
 
     complex.forEach(
@@ -372,6 +381,13 @@ export default function projectDiff(
                 );
             }
         }
+    );
+
+    diff.push(
+        ...publicInformationDiff(
+            oldProject.public_information,
+            newProject.public_information
+        )
     );
 
     const requestedResourceDiff: string[] = resourceValuesDiff(

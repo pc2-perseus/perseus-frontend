@@ -16,7 +16,7 @@ import PersonCreation from "./PersonCreation.tsx";
 import AffiliationManager from "./AffiliationManager.tsx";
 import Settings from "./Settings.tsx";
 import LogService from "./LogService.tsx";
-import ResourceManager from "./ResourceManager.tsx";
+import ResourceManager from "./resource-manager/ResourceManager.tsx";
 import VerticalCardListService from "./VerticalCardListService.tsx";
 import Reporting from "./reporting/Reporting.tsx";
 import EmailTemplateManager from "./email-template-manager/EmailTemplateManager.tsx";
@@ -25,6 +25,8 @@ import StateMachineManager from "./state-machine-manager/StateMachineManager.tsx
 import FrontendConfigurationManager from "./FrontendConfigurationManager.tsx";
 import AndromedaManager from "./andromeda/AndromedaManager.tsx";
 import SystemStatusManager from "./SystemStatusManager.tsx";
+import WorkflowManager from "./workflow-manager/WorkflowManager.tsx";
+import ServiceCatalog from "./service-catalog/ServiceCatalog.tsx";
 
 export default function Service({
     serviceId,
@@ -84,6 +86,10 @@ export default function Service({
             return <AndromedaManager />;
         case "SystemStatus":
             return <SystemStatusManager />;
+        case "WorkflowManager":
+            return <WorkflowManager />;
+        case "ServiceCatalog":
+            return <ServiceCatalog />;
         default:
             return <>{serviceId}</>;
     }

@@ -6,7 +6,7 @@ import {
     ProjectEditAddable,
     ProjectEditField,
     ProjectEditSelectable,
-} from "../components/services/ProjectEdit.tsx";
+} from "../components/services/project-edit/projectEditInterface.ts";
 
 export default async function getPersonEdit(personId: string): Promise<{
     editable: ProjectEditField[];

@@ -6,7 +6,7 @@ import {
     ProjectEditAddable,
     ProjectEditField,
     ProjectEditSelectable,
-} from "../components/services/ProjectEdit.tsx";
+} from "../components/services/project-edit/projectEditInterface.ts";
 import ResourceValue from "../interfaces/ResourceValue.ts";
 import Resource from "../interfaces/Resource.ts";
 

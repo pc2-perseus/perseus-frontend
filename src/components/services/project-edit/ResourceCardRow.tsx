@@ -32,6 +32,7 @@ import {
     scaledDecimalInputToNumber,
     scaledValueToDecimalString,
 } from "../../../utils/decimalUnits.ts";
+import clampResourceValue from "../../../utils/clampResourceValue.ts";
 
 export default function ResourceCardRow({
     value,
@@ -53,6 +54,9 @@ export default function ResourceCardRow({
     isSmallScreen: boolean;
 }): React.ReactElement {
     const resource: Resource | undefined = resourceMatch(value, resources);
+    const [valueClampWarning, setValueClampWarning] = React.useState<
+        "minimum" | "maximum" | null
+    >(null);
     const cluster: Cluster | undefined = clusterMatch(
         value,
         resources,
@@ -159,15 +163,38 @@ export default function ResourceCardRow({
                     size="small"
                     slotProps={{}}
                     onValueChange={(newValue: string) => {
-                        value.value =
+                        const enteredValue =
                             resource === undefined
                                 ? decimalInputToNumber(newValue)
                                 : scaledDecimalInputToNumber(
                                       newValue,
                                       resource.display_unit_factor
                                   );
+                        setValueClampWarning(
+                            resource?.maximum !== null &&
+                                resource?.maximum !== undefined &&
+                                enteredValue > resource.maximum
+                                ? "maximum"
+                                : resource?.minimum !== null &&
+                                    resource?.minimum !== undefined &&
+                                    enteredValue < resource.minimum
+                                  ? "minimum"
+                                  : null
+                        );
+                        value.value = clampResourceValue(
+                            enteredValue,
+                            resource
+                        );
                         onChange(value, index);
                     }}
+                    helperText={
+                        valueClampWarning !== null && resource !== undefined
+                            ? valueClampWarning === "maximum"
+                                ? `Value is too high. The max value is ${scaledValueToDecimalString(resource.maximum ?? 0, resource.display_unit_factor)}. Automatically set to max value.`
+                                : `Value is too low. The minimum value is ${scaledValueToDecimalString(resource.minimum ?? 0, resource.display_unit_factor)}. Automatically set to minimum value.`
+                            : undefined
+                    }
+                    error={valueClampWarning !== null}
                     fullWidth
                 />
             </TableCell>

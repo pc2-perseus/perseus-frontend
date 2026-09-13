@@ -7,6 +7,8 @@ import ComputeProject from "./ComputeProject.ts";
 import Publication from "./Publication.ts";
 import DataDeletionPeriod from "./DataDeletionPeriod.ts";
 import StateMachine from "./StateMachine.ts";
+import Funding from "./Funding.ts";
+import PublicInformation from "./PublicInformation.ts";
 
 export default interface Project extends DatabaseItem {
     abbreviation: string | null;
@@ -32,4 +34,6 @@ export default interface Project extends DatabaseItem {
     state_machine: StateMachine;
     custom_fields: { [key: string]: unknown };
     is_active: boolean;
+    funding: Funding[];
+    public_information: PublicInformation | null;
 }

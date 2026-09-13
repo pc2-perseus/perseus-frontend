@@ -114,13 +114,28 @@ export function buildServiceOptions(
     services: SystemStatusService[],
     clusters: Cluster[]
 ): SystemStatusServiceOption[] {
-    return sortSystemStatusServices(services).map(
-        (service: SystemStatusService) => ({
-            id: service._id ?? "",
-            label:
-                getClusterName(service.cluster_id, clusters) +
-                " / " +
-                service.name,
+    return sortSystemStatusServices(
+        services.filter((service: SystemStatusService) => {
+            if (!service.is_active) {
+                return false;
+            }
+
+            // Services without a cluster only need to be active.
+            if (service.cluster_id === null) {
+                return true;
+            }
+
+            // Services associated with a cluster require
+            // the cluster to be active as well.
+            const cluster: Cluster | undefined = clusters.find(
+                (cluster: Cluster) => cluster.id === service.cluster_id
+            );
+
+            return cluster?.is_active === true;
         })
-    );
+    ).map((service: SystemStatusService) => ({
+        id: service._id ?? "",
+        label:
+            getClusterName(service.cluster_id, clusters) + " / " + service.name,
+    }));
 }

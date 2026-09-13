@@ -1,0 +1,26 @@
+.noInteraction {
+    pointer-events: none;
+    user-select: none;
+}
+
+.onlyDrag > * {
+    pointer-events: none;
+    user-select: none;
+}
+
+.onlyDrag span[class*="MuiBadge-badge"] {
+    pointer-events: auto;
+    user-select: none;
+}
+
+.onlyScroll > * {
+    pointer-events: none;
+    user-select: none;
+    touch-action: pan-x pan-y;
+}
+
+.onlyScroll span[class*="MuiBadge-badge"] {
+    pointer-events: auto;
+    user-select: none;
+    touch-action: pan-x pan-y;
+}

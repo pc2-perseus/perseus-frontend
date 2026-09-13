@@ -26,7 +26,7 @@ import {
     ProjectEditAddable,
     ProjectEditField,
     ProjectEditSelectable,
-} from "./ProjectEdit.tsx";
+} from "./project-edit/projectEditInterface.ts";
 import getPersonEdit from "../../api/getPersonEdit.ts";
 import postPersonEdit from "../../api/postPersonEdit.ts";
 import LoadingBar from "../LoadingBar.tsx";

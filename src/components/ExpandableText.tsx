@@ -14,6 +14,53 @@ export default function ExpandableText({
     isHtml?: boolean;
 }): React.ReactElement {
     const [showAll, setShowAll] = React.useState<boolean>(false);
+    const [hasOverflow, setHasOverflow] = React.useState<boolean>(false);
+    const htmlContentRef = React.useRef<HTMLDivElement | null>(null);
+    const textContentRef = React.useRef<
+        HTMLInputElement | HTMLTextAreaElement | null
+    >(null);
+
+    React.useEffect(() => {
+        const element = isHtml
+            ? htmlContentRef.current
+            : textContentRef.current;
+        if (element === null) {
+            setHasOverflow(false);
+            return;
+        }
+
+        const checkOverflow = (): void => {
+            const computedStyle = window.getComputedStyle(element);
+            const lineHeight = Number.parseFloat(computedStyle.lineHeight);
+
+            if (Number.isNaN(lineHeight) || lineHeight <= 0) {
+                setHasOverflow(element.scrollHeight > element.clientHeight + 1);
+                return;
+            }
+
+            setHasOverflow(element.scrollHeight > lineHeight + 1);
+        };
+
+        checkOverflow();
+
+        const resizeObserver = new ResizeObserver(() => {
+            checkOverflow();
+        });
+
+        resizeObserver.observe(element);
+        window.addEventListener("resize", checkOverflow);
+
+        return () => {
+            resizeObserver.disconnect();
+            window.removeEventListener("resize", checkOverflow);
+        };
+    }, [content, isHtml]);
+
+    React.useEffect(() => {
+        if (hasOverflow === false && showAll === true) {
+            setShowAll(false);
+        }
+    }, [hasOverflow, showAll]);
 
     if (isHtml === true) {
         return (
@@ -27,6 +74,7 @@ export default function ExpandableText({
                 }}
             >
                 <Box
+                    ref={htmlContentRef}
                     sx={{
                         flex: 1,
                         overflow: "hidden",
@@ -44,21 +92,23 @@ export default function ExpandableText({
                     }}
                     dangerouslySetInnerHTML={{ __html: content || "" }}
                 />
-                <IconButton
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={(e) => {
-                        e.stopPropagation();
-                        e.preventDefault();
-                        setShowAll((prev) => !prev);
-                    }}
-                    sx={{
-                        backgroundColor: "transparent",
-                        my: -1,
-                        alignSelf: "center",
-                    }}
-                >
-                    <MoreHorizIcon />
-                </IconButton>
+                {hasOverflow ? (
+                    <IconButton
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            e.preventDefault();
+                            setShowAll((prev) => !prev);
+                        }}
+                        sx={{
+                            backgroundColor: "transparent",
+                            my: -1,
+                            alignSelf: "center",
+                        }}
+                    >
+                        <MoreHorizIcon />
+                    </IconButton>
+                ) : null}
             </Box>
         );
     }
@@ -83,13 +133,14 @@ export default function ExpandableText({
                     },
                 },
                 input: {
+                    inputRef: textContentRef,
                     readOnly: true,
                     disableUnderline: true,
                     style: {
                         fontSize: "0.875rem",
                         padding: 0,
                     },
-                    endAdornment: (
+                    endAdornment: hasOverflow ? (
                         <InputAdornment position="end">
                             <IconButton
                                 onMouseDown={(e) => e.preventDefault()}
@@ -103,7 +154,7 @@ export default function ExpandableText({
                                 <MoreHorizIcon />
                             </IconButton>
                         </InputAdornment>
-                    ),
+                    ) : undefined,
                 },
             }}
             size="small"

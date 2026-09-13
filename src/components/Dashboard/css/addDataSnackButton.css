@@ -1,0 +1,27 @@
+.addDataSnackButtonRow {
+    width: 100%;
+    text-align: center;
+    margin-top: 16px;
+}
+
+.addDataSnackButtonCol {
+    margin-left: 0;
+    margin-top: 16px;
+
+    flex-grow: 1;
+
+    vertical-align: middle;
+    text-align: center;
+}
+
+.addDataSnackButtonCol button {
+    height: 100%;
+    width: 100%;
+    min-width: 16px;
+
+    border: gray dashed 1px;
+}
+
+.addDataSnackButtonCol svg {
+    font-size: 1em;
+}

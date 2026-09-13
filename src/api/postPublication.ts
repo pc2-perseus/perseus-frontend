@@ -8,6 +8,7 @@ export default async function postPublication(
     publication: {
         type: "bibtex" | "doi";
         content: string;
+        abstract?: string | null;
     }
 ): Promise<boolean> {
     const call: APIResponse<{ result: boolean }> = await makeAPICall<{
@@ -16,6 +17,7 @@ export default async function postPublication(
         project_oid: project_oid,
         ptype: publication.type,
         content: publication.content,
+        abstract: publication.abstract ?? null,
     });
 
     return call.statusCode === 200 && call.value !== null
