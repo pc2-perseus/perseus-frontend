@@ -45,6 +45,13 @@ import formatNumber from "../../../../utils/formatNumber.ts";
 import LimitValueOverwrite from "../../../../interfaces/LimitValueOverwrite.ts";
 import timeLeftUntil from "../../../../utils/timeLeftUntil.ts";
 import resourceValueOverwriteName from "../../../../utils/resourceValueOverwriteName.ts";
+import displayUnit from "../../../../utils/displayUnit.ts";
+import displayValue from "../../../../utils/displayValue.ts";
+import {
+    activeOverwrites,
+    effectiveValue,
+    upcomingOverwrites,
+} from "../../../../utils/overwrites.ts";
 import EditIcon from "@mui/icons-material/Edit";
 import StopCircleIcon from "@mui/icons-material/StopCircle";
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
@@ -52,7 +59,6 @@ import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
 import { DateTimePicker } from "@mui/x-date-pickers/DateTimePicker";
 import dayjs from "dayjs";
 import isValueNumeric from "../../../../utils/isValueNumeric.ts";
-import ResourceValueOverwrite from "../../../../interfaces/ResourceValueOverwrite.ts";
 import {
     scaledDecimalInputToNumber,
     scaledValueToDecimalString,
@@ -97,61 +103,12 @@ export default function ComputeProjectLimitRow({
     const limitName: string =
         limit !== undefined ? limit.name : grantedLimitValue.limit_id;
 
-    const limitUnit: string =
-        limit?.display_unit === null || limit?.display_unit === undefined
-            ? ""
-            : limit?.display_unit;
-
-    function activeOverwrites(
-        overwrites: LimitValueOverwrite[]
-    ): LimitValueOverwrite[] {
-        const now = Date.now();
-        return overwrites
-            .filter(
-                (item: LimitValueOverwrite) =>
-                    now >= new Date(item.start).valueOf() &&
-                    now <= new Date(item.end).valueOf()
-            )
-            .sort(
-                (ov1: LimitValueOverwrite, ov2: LimitValueOverwrite) =>
-                    new Date(ov1.start).valueOf() -
-                    new Date(ov2.start).valueOf()
-            );
-    }
-
-    function upcomingOverwrites(
-        overwrites: LimitValueOverwrite[]
-    ): LimitValueOverwrite[] {
-        const now = Date.now();
-        return overwrites
-            .filter(
-                (item: LimitValueOverwrite) =>
-                    now <= new Date(item.start).valueOf()
-            )
-            .sort(
-                (ov1: LimitValueOverwrite, ov2: LimitValueOverwrite) =>
-                    new Date(ov1.start).valueOf() -
-                    new Date(ov2.start).valueOf()
-            );
-    }
+    const limitUnit: string = displayUnit(limit);
 
     function realValue(limitValue: LimitValue): React.ReactElement {
-        let current: number = limitValue.value;
-        let start: number = new Date(limitValue.start).valueOf();
-        activeOverwrites(limitValue.overwrites).forEach(
-            (item: ResourceValueOverwrite) => {
-                const itemStart = new Date(item.start).valueOf();
-                if (item.type === "SET_VALUE" && start <= itemStart) {
-                    current = Number(item.value);
-                    start = itemStart;
-                }
-            }
-        );
+        const current: number = effectiveValue(limitValue);
         const formattedValue: string = formatNumber(
-            current /
-                (limit?.display_unit_factor !== undefined
-                    ? limit?.display_unit_factor
-                    : 1)
+            displayValue(current, limit)
         );
 
         return current !== limitValue.value ? (
@@ -297,11 +254,7 @@ export default function ComputeProjectLimitRow({
                                 ) {
                                     realOverwriteValue =
                                         formatNumber(
-                                            overwrite.value /
-                                                (limit?.display_unit_factor !==
-                                                undefined
-                                                    ? limit?.display_unit_factor
-                                                    : 1)
+                                            displayValue(overwrite.value, limit)
                                         ) +
                                         " " +
                                         limitUnit;

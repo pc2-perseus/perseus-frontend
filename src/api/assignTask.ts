@@ -7,7 +7,7 @@ import { Task } from "../components/states/StateTasksOverview.tsx";
 export default async function assignTask(
     state_id: string,
     task: Task
-): Promise<boolean> {
+): Promise<number> {
     const call: APIResponse<object> = await makeAPICall<object>(
         HTTPMethod.POST,
         "/tasks/" + state_id + "/assign",
@@ -17,5 +17,5 @@ export default async function assignTask(
         }
     );
 
-    return call.statusCode == 200;
+    return call.statusCode;
 }

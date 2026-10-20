@@ -24,7 +24,7 @@ import DrawerNavigation, {
     NavigationItem,
 } from "./components/DrawerNavigation.tsx";
 import getMenuItems from "./api/getMenuItems.ts";
-import { BrowserRouter } from "react-router-dom";
+import { BrowserRouter, useNavigate } from "react-router-dom";
 import PageRouter from "./PageRouter.tsx";
 import isDarkModeActive, { setDarkMode } from "./utils/isDarkModeActive.ts";
 import isDrawerCollapsed, {
@@ -36,6 +36,24 @@ import LoadingBar from "./components/LoadingBar.tsx";
 import FrontendConfiguration from "./interfaces/FrontendConfiguration.ts";
 import getFrontendConfig from "./api/frontend-configuration/getFrontendConfig.ts";
 import ConfigContext from "./contexts/ConfigContext.ts";
+
+function RedirectToLogin({
+    isAuthenticated,
+}: {
+    isAuthenticated: boolean;
+}): null {
+    const navigate = useNavigate();
+    const wasAuthenticated = React.useRef<boolean>(false);
+
+    React.useEffect(() => {
+        if (wasAuthenticated.current && !isAuthenticated) {
+            navigate("/", { replace: true });
+        }
+        wasAuthenticated.current = isAuthenticated;
+    }, [isAuthenticated, navigate]);
+
+    return null;
+}
 
 export default function App() {
     const systemPrefersDarkMode = useMediaQuery("(prefers-color-scheme: dark)");
@@ -155,17 +173,50 @@ export default function App() {
         });
     }, []);
 
+    React.useEffect(() => {
+        if (authContextData === null) {
+            return;
+        }
+        const expirationTime = new Date(authContextData.expires).getTime();
+        const expireSession = () => {
+            updateAuthContextData(null);
+            setShowDialog(false);
+        };
+        if (!Number.isFinite(expirationTime) || expirationTime <= Date.now()) {
+            expireSession();
+            return;
+        }
+        const timeout = window.setTimeout(
+            expireSession,
+            expirationTime - Date.now()
+        );
+        return () => window.clearTimeout(timeout);
+    }, [authContextData]);
+
     usePeriodicHook(() => {
         if (authContextData === null) {
             return;
         }
-        if (
-            new Date(authContextData.expires).getTime() - new Date().getTime() <
-                600000 &&
-            showDialog === null
-        ) {
-            setShowDialog(true);
-        }
+        getValidate().then((result: AuthContextData | null) => {
+            if (
+                result === null ||
+                new Date(result.expires).getTime() <= Date.now()
+            ) {
+                updateAuthContextData(null);
+                setShowDialog(false);
+                return;
+            }
+            if (result.expires !== authContextData.expires) {
+                updateAuthContextData(result);
+            }
+            if (
+                new Date(result.expires).getTime() - new Date().getTime() <
+                    600000 &&
+                showDialog === null
+            ) {
+                setShowDialog(true);
+            }
+        });
     }, 60000);
 
     usePeriodicHook(() => {
@@ -174,6 +225,7 @@ export default function App() {
 
     return (
         <BrowserRouter basename={import.meta.env.BASE_URL}>
+            <RedirectToLogin isAuthenticated={authContextData !== null} />
             <ThemeProvider theme={theme}>
                 <AuthContext.Provider value={authContextData}>
                     <ConfigContext.Provider value={configContextData}>

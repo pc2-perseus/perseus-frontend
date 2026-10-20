@@ -87,21 +87,12 @@ export default function ProjectSearchFilter({
     }, [executeReset]);
 
     React.useEffect(() => {
-        if (preset !== undefined) {
-            options.forEach(
-                (option: {
-                    label: string;
-                    value: boolean | string | number;
-                }) => {
-                    if (!preset.includes(option.value)) {
-                        if (_.some(selectedOptions, option)) {
-                            _.remove(selectedOptions, option);
-                        }
-                    }
-                }
-            );
-        }
-    }, []);
+        setSelectedOptions(
+            preset === undefined
+                ? JSON.parse(JSON.stringify(options))
+                : options.filter((option) => preset.includes(option.value))
+        );
+    }, [options, preset]);
 
     return (
         <>

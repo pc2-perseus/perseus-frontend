@@ -1,6 +1,6 @@
 // React imports
 import React, { ChangeEvent } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 
 // MUI imports
 import {
@@ -30,6 +30,16 @@ import isValueNumeric from "../../../utils/isValueNumeric.ts";
 import _ from "lodash";
 import ProjectSearchResultList from "./ProjectSearchResultList.tsx";
 import LoadingBar from "../../LoadingBar.tsx";
+import ProjectSearchPreset from "../../../interfaces/ProjectSearchPreset.ts";
+import {
+    deleteProjectSearchPreset,
+    getProjectSearchPresets,
+    updateProjectSearchPreset,
+} from "../../../utils/projectSearchPresets.ts";
+import SaveProjectSearchDialog from "./SaveProjectSearchDialog.tsx";
+import ProjectSearchPresetChip from "./ProjectSearchPresetChip.tsx";
+import ProjectSearchResultDisplayConfigSelector from "./ProjectSearchResultDisplayConfigSelector.tsx";
+import useProjectSearchResultDisplayConfig from "./useProjectSearchResultDisplayConfig.ts";
 
 export default function ProjectSearch({
     projectId,
@@ -46,11 +56,75 @@ export default function ProjectSearch({
     const [filterItems, setFilterItems] = React.useState<{
         [key: string]: (boolean | string | number)[];
     }>({});
+    const [appliedFilterItems, setAppliedFilterItems] = React.useState<{
+        [key: string]: (boolean | string | number)[];
+    }>({});
     const [activeFilters, setActiveFilters] = React.useState<number>(0);
+    const [savedPresets, setSavedPresets] = React.useState<
+        ProjectSearchPreset[]
+    >([]);
+    const [showSaveDialog, setShowSaveDialog] = React.useState<boolean>(false);
+    const [presetHash, setPresetHash] = React.useState<string>("");
+    const [activePreset, setActivePreset] =
+        React.useState<ProjectSearchPreset | null>(null);
+    const [resultDisplayConfig, updateResultDisplayConfig] =
+        useProjectSearchResultDisplayConfig();
 
     const location = useLocation();
+    const navigate = useNavigate();
     const theme: Theme = useTheme();
     const isSmallScreen = useMediaQuery(theme.breakpoints.down("sm"));
+    const canSaveSearch = searchString.trim().length > 0 || activeFilters > 0;
+    const hasUnappliedFilterChanges = !_.isEqual(
+        filterItems,
+        appliedFilterItems
+    );
+    const currentSearchHash = window.location.hash;
+    const canUpdatePreset =
+        activePreset !== null && currentSearchHash !== activePreset.hash;
+
+    function openSaveDialog() {
+        setPresetHash(window.location.hash);
+        setShowSaveDialog(true);
+    }
+
+    function loadPreset(preset: ProjectSearchPreset) {
+        if (preset.hash.length > 0) {
+            setActivePreset(preset);
+            navigate({ hash: preset.hash });
+        }
+    }
+
+    function deletePreset(preset: ProjectSearchPreset) {
+        setSavedPresets(deleteProjectSearchPreset(preset.name));
+        if (
+            activePreset?.name.toLocaleLowerCase() ===
+            preset.name.toLocaleLowerCase()
+        ) {
+            setActivePreset(null);
+        }
+    }
+
+    function updatePreset() {
+        if (activePreset === null || !canUpdatePreset) {
+            return;
+        }
+        const updatedPreset = {
+            name: activePreset.name,
+            hash: currentSearchHash,
+        };
+        const updatedPresets = updateProjectSearchPreset(updatedPreset);
+        setSavedPresets(updatedPresets);
+        setActivePreset(updatedPreset);
+    }
+
+    function handleSavedPreset(
+        presets: ProjectSearchPreset[],
+        preset: ProjectSearchPreset
+    ) {
+        setSavedPresets(presets);
+        setActivePreset(preset);
+    }
 
     function search(event: ChangeEvent<HTMLInputElement>) {
         setSearchString(event.currentTarget.value);
@@ -61,8 +135,11 @@ export default function ProjectSearch({
         }, 500);
     }
 
-    function setHash() {
-        if (searchString.length === 0 && _.keys(filterItems).length === 0) {
+    function setHash(
+        search: string = searchString,
+        filters: { [key: string]: (boolean | string | number)[] } = filterItems
+    ) {
+        if (search.length === 0 && _.keys(filters).length === 0) {
             history.replaceState(
                 "",
                 document.title,
@@ -70,13 +147,13 @@ export default function ProjectSearch({
             );
             return;
         }
-        window.location.hash = "#" + searchString;
-        if (_.keys(filterItems).length > 0) {
+        window.location.hash = "#" + search;
+        if (_.keys(filters).length > 0) {
             window.location.hash =
-                searchString +
+                search +
                 ";" +
-                _.keys(filterItems)
-                    .map((key) => key + "=" + filterItems[key].join(","))
+                _.keys(filters)
+                    .map((key) => key + "=" + filters[key].join(","))
                     .join(";");
         }
     }
@@ -89,7 +166,7 @@ export default function ProjectSearch({
         force: boolean = false
     ) {
         setActiveFilters(_.keys(filters).length);
-        setHash();
+        setHash(search, filters);
         if (
             !force &&
             searchString.length === 0 &&
@@ -107,38 +184,58 @@ export default function ProjectSearch({
 
     function applyFilters() {
         setLoading(true);
+        setAppliedFilterItems(JSON.parse(JSON.stringify(filterItems)));
         execute(searchString, filterItems);
     }
 
     React.useEffect(() => {
-        const [hashVal, ...setFilters] = location.hash
-            .replace("#", "")
-            .split(";");
-        setSearchString(hashVal);
+        setSavedPresets(getProjectSearchPresets());
+        
+        let decodedHash = location.hash.replace(/^#/, "");
+        try {
+            decodedHash = decodeURIComponent(decodedHash);
+        } catch {
+            // Keep malformed legacy hashes usable as entered.
+        }
+        const [hashVal, ...setFilters] = decodedHash.split(";");
+
+        const restoredFilters: {
+            [key: string]: (boolean | string | number)[];
+        } = {};
         setFilters.forEach((item: string) => {
             const [key, valueString] = item.split("=");
-            filterItems[key] = valueString.split(",").map((value: string) => {
-                if (value === "true") {
-                    return true;
-                } else if (value === "false") {
-                    return false;
-                } else if (isValueNumeric(value)) {
-                    return Number(value);
-                }
-                return value;
-            });
+            if (key.length === 0 || valueString === undefined) {
+                return;
+            }
+            restoredFilters[key] = valueString
+                .split(",")
+                .map((value: string) => {
+                    if (value === "true") {
+                        return true;
+                    } else if (value === "false") {
+                        return false;
+                    } else if (isValueNumeric(value)) {
+                        return Number(value);
+                    }
+                    return value;
+                });
         });
-        setFilterItems(JSON.parse(JSON.stringify(filterItems)));
-        setActiveFilters(_.keys(filterItems).length);
+        setSearchString(hashVal);
+        setFilterItems(restoredFilters);
+        setAppliedFilterItems(restoredFilters);
+        setActiveFilters(_.keys(restoredFilters).length);
 
-        if (hashVal.trim().length === 0 && _.keys(filterItems).length === 0) {
+        if (
+            hashVal.trim().length === 0 &&
+            _.keys(restoredFilters).length === 0
+        ) {
             updateSearchResults([]);
             return;
         } else {
             setLoading(true);
-            execute(hashVal, filterItems, true);
+            execute(hashVal, restoredFilters, true);
         }
-    }, []);
+    }, [location.hash]);
 
     React.useEffect(() => {
         if (executeSearch) {
@@ -290,7 +387,28 @@ export default function ProjectSearch({
                         />
                     </Collapse>
                 </Box>
+                <ProjectSearchResultDisplayConfigSelector
+                    config={resultDisplayConfig}
+                    updateConfig={updateResultDisplayConfig}
+                />
             </Box>
+
+            {!showFilters && savedPresets.length > 0 ? (
+                <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, mt: 1 }}>
+                    {savedPresets.map((preset: ProjectSearchPreset) => (
+                        <ProjectSearchPresetChip
+                            key={preset.name}
+                            preset={preset}
+                            active={
+                                activePreset?.name.toLocaleLowerCase() ===
+                                preset.name.toLocaleLowerCase()
+                            }
+                            onLoad={loadPreset}
+                            onDelete={deletePreset}
+                        />
+                    ))}
+                </Box>
+            ) : null}
 
             <FilterBox
                 open={showFilters}
@@ -301,11 +419,42 @@ export default function ProjectSearch({
                     setShowHelper(showFilters);
                 }}
                 isSmallScreen={isSmallScreen}
+                canSaveSearch={canSaveSearch}
+                onSaveSearch={openSaveDialog}
+                canUpdatePreset={canUpdatePreset}
+                hasActivePreset={activePreset !== null}
+                hasUnappliedFilterChanges={hasUnappliedFilterChanges}
+                onUpdatePreset={updatePreset}
                 disabled={
                     (searchString.length === 0 &&
                         _.keys(filterItems).length === 0) ||
                     (_.keys(filterItems).length === 0 && activeFilters === 0)
                 }
+            />
+
+            {showFilters && savedPresets.length > 0 ? (
+                <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, mt: 1 }}>
+                    {savedPresets.map((preset: ProjectSearchPreset) => (
+                        <ProjectSearchPresetChip
+                            key={preset.name}
+                            preset={preset}
+                            active={
+                                activePreset?.name.toLocaleLowerCase() ===
+                                preset.name.toLocaleLowerCase()
+                            }
+                            onLoad={loadPreset}
+                            onDelete={deletePreset}
+                        />
+                    ))}
+                </Box>
+            ) : null}
+
+            <SaveProjectSearchDialog
+                open={showSaveDialog}
+                hash={presetHash}
+                presets={savedPresets}
+                onClose={() => setShowSaveDialog(false)}
+                onSaved={handleSavedPreset}
             />
 
             <Box
@@ -320,6 +469,7 @@ export default function ProjectSearch({
             <Box sx={{ display: loading ? "none" : "block" }}>
                 <ProjectSearchResultList
                     searchResults={searchResults}
+                    displayConfig={resultDisplayConfig}
                     isSearchActive={
                         searchString.length > 0 || activeFilters > 0
                     }

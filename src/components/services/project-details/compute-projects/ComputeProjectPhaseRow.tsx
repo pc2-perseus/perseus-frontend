@@ -31,6 +31,11 @@ import ComputeProjectLimitRow from "./ComputeProjectLimitRow.tsx";
 import ResourceValueOverwrite from "../../../../interfaces/ResourceValueOverwrite.ts";
 import LimitValueOverwrite from "../../../../interfaces/LimitValueOverwrite.ts";
 import ResourcePriority from "../../../../interfaces/ResourcePriority.ts";
+import {
+    buildResourceTree,
+    ResourceTreeNode,
+} from "../../../../utils/resourceTree.ts";
+import limitMatch from "../../../../utils/limitMatch.ts";
 
 export default function ComputeProjectPhaseRow({
     phase,
@@ -88,104 +93,17 @@ export default function ComputeProjectPhaseRow({
 
     const theme: Theme = useTheme();
 
-    function resourceMatch(resourceValue: ResourceValue): Resource | undefined {
-        try {
-            return resources.filter(
-                (r) => r.id === resourceValue.resource_id
-            )[0];
-        } catch {
-            return undefined;
-        }
-    }
-
-    function clusterMatch(resourceValue: ResourceValue): Cluster | undefined {
-        try {
-            const r = resourceMatch(resourceValue);
-            if (r === undefined) {
-                return undefined;
-            }
-            return clusters.filter((c) => c.id === r.cluster_id)[0];
-        } catch {
-            return undefined;
-        }
-    }
-
-    function limitMatch(limitValue: LimitValue): Limit | undefined {
-        try {
-            return limits.filter((l) => l.id === limitValue.limit_id)[0];
-        } catch {
-            return undefined;
-        }
-    }
-
-    function displayResourceUsage(
-        resourceId: string
-    ): number | null | undefined {
-        if (usedResources === undefined) {
-            return undefined;
-        } else if (usedResources === null) {
-            return null;
-        } else {
-            let val: number | null = null;
-            usedResources.forEach(
-                (entry: { resourceId: string; value: number; max: number }) => {
-                    if (resourceId === entry.resourceId) {
-                        val = entry.value;
-                    }
-                }
-            );
-            return val;
-        }
-    }
-
-    function displayMaxUsage(resourceId: string): number | null | undefined {
-        if (usedResources === undefined) {
-            return undefined;
-        } else if (usedResources === null) {
-            return null;
-        } else {
-            let val: number | null = null;
-            usedResources.forEach(
-                (entry: { resourceId: string; value: number; max: number }) => {
-                    if (resourceId === entry.resourceId) {
-                        val = entry.max;
-                    }
-                }
-            );
-            return val;
-        }
-    }
-
-    grantedResources.sort((rv1: ResourceValue, rv2: ResourceValue): number => {
-        const r1: Resource | undefined = resourceMatch(rv1);
-        const r2: Resource | undefined = resourceMatch(rv2);
-        const c1: Cluster | undefined = clusterMatch(rv1);
-        const c2: Cluster | undefined = clusterMatch(rv2);
-        if (c1 === undefined && c2 !== undefined) {
-            return -1;
-        } else if (c1 !== undefined && c2 === undefined) {
-            return 1;
-        } else {
-            if (c1 !== undefined && c2 !== undefined) {
-                const comp: number = c1.name.localeCompare(c2.name);
-                if (comp !== 0) {
-                    return comp;
-                }
-            }
-            if (r1 === undefined && r2 !== undefined) {
-                return -1;
-            } else if (r1 !== undefined && r2 === undefined) {
-                return 1;
-            } else if (r1 !== undefined && r2 !== undefined) {
-                return r1.name.localeCompare(r2.name);
-            }
-            return rv1.resource_id.localeCompare(rv2.resource_id);
-        }
-    });
+    // children are grouped below their parents, parents without own granted
+    // value are still shown
+    const resourceTree: ResourceTreeNode[] = buildResourceTree(
+        grantedResources.map((rv: ResourceValue) => rv.resource_id),
+        resources,
+        clusters
+    );
 
     grantedLimits.sort((lv1: LimitValue, lv2: LimitValue): number => {
-        const l1: Limit | undefined = limitMatch(lv1);
-        const l2: Limit | undefined = limitMatch(lv2);
+        const l1: Limit | undefined = limitMatch(lv1, limits);
+        const l2: Limit | undefined = limitMatch(lv2, limits);
 
         if (l1 === undefined && l2 !== undefined) {
             return -1;
@@ -267,32 +185,27 @@ export default function ComputeProjectPhaseRow({
                                     </TableRow>
                                 </TableHead>
                                 <TableBody>
-                                    {grantedResources.map(
+                                    {resourceTree.map(
                                         (
-                                            resourceValue: ResourceValue,
+                                            node: ResourceTreeNode,
                                             index2: number
                                         ) => {
                                             return (
                                                 <ComputeProjectResourceRow
-                                                    resource={resourceMatch(
-                                                        resourceValue
-                                                    )}
-                                                    cluster={clusterMatch(
-                                                        resourceValue
-                                                    )}
+                                                    node={node}
+                                                    depth={0}
+                                                    resources={resources}
+                                                    clusters={clusters}
                                                     priorities={priorities}
-                                                    grantedResourceValue={
-                                                        resourceValue
+                                                    grantedResources={
+                                                        grantedResources
                                                     }
-                                                    used={displayResourceUsage(
-                                                        resourceValue.resource_id
-                                                    )}
-                                                    maxUsed={displayMaxUsage(
-                                                        resourceValue.resource_id
-                                                    )}
+                                                    usedResources={
+                                                        usedResources
+                                                    }
                                                     isLast={
                                                         index2 + 1 >=
-                                                            grantedResources.length &&
+                                                            resourceTree.length &&
                                                         grantedLimits.length ===
                                                             0
                                                     }
@@ -311,7 +224,7 @@ export default function ComputeProjectPhaseRow({
                                                     showOverrideActions={
                                                         showOverrideActions
                                                     }
-                                                    key={index2}
+                                                    key={node.resourceId}
                                                 />
                                             );
                                         }
@@ -332,7 +245,8 @@ export default function ComputeProjectPhaseRow({
                                             return (
                                                 <ComputeProjectLimitRow
                                                     limit={limitMatch(
-                                                        limitValue
+                                                        limitValue,
+                                                        limits
                                                     )}
                                                     grantedLimitValue={
                                                         limitValue

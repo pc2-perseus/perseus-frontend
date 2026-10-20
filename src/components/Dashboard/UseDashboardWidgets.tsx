@@ -12,6 +12,7 @@ import AnalogClock, {
     AnalogClockID,
     AnalogClockNAME,
 } from "./widgets/AnalogClock";
+import AssignedTasksWidget from "./widgets/AssignedTasksWidget";
 import ServiceRequestsWidget from "./widgets/ServiceRequestsWidget";
 
 /**
@@ -25,6 +26,14 @@ export function getDashboardWidgets({
 }): React.ReactElement {
     return (
         <>
+            <Widget
+                id="assigned-tasks"
+                name="Assigned tasks"
+                description="View and manage your assigned tasks."
+                category="Tasks"
+            >
+                <AssignedTasksWidget />
+            </Widget>
             <Widget
                 id={DigitalClockID}
                 name={DigitalClockNAME}

@@ -9,14 +9,12 @@ import {
     CardActionArea,
     CardContent,
     Chip,
+    Skeleton,
     Theme,
     Typography,
     useMediaQuery,
     useTheme,
 } from "@mui/material";
-
-// Other imports
-import _ from "lodash";
 
 // Custom imports
 import { projectTypeColor } from "../../../utils/projectTypeColor.ts";
@@ -26,15 +24,22 @@ import FrontendConfiguration from "../../../interfaces/FrontendConfiguration.ts"
 import { stateTypeColor } from "../../../utils/stateTypeColor.ts";
 import { stateTypeName } from "../../../utils/stateTypeName.ts";
 import isProjectArchived from "../../../utils/isProjectArchived.ts";
+import isoToLocaleString from "../../../utils/isoToLocaleString.ts";
+import ProjectSearchResultDisplayConfig from "../../../interfaces/ProjectSearchResultDisplayConfig.ts";
+import { ProjectSearchResultAdditionalData } from "./useProjectSearchResultAdditionalData.ts";
 
 export default function ProjectSearchResult({
     project,
     isEdge,
     isSelected = false,
+    displayConfig,
+    additionalData,
 }: {
     project: Project;
     isEdge?: "top" | "bottom" | "both";
     isSelected?: boolean;
+    displayConfig: ProjectSearchResultDisplayConfig;
+    additionalData: ProjectSearchResultAdditionalData;
 }): React.ReactElement {
     const theme: Theme = useTheme();
     const isSmallScreen = useMediaQuery(theme.breakpoints.down("sm"));
@@ -44,28 +49,74 @@ export default function ProjectSearchResult({
         React.useContext(ConfigContext);
 
     const isArchived: boolean = isProjectArchived(project);
+    const principalInvestigator =
+        project.principal_investigator_id === null
+            ? null
+            : additionalData.people[project.principal_investigator_id];
+    const personOfContact =
+        project.person_of_contact_id === null
+            ? null
+            : additionalData.people[project.person_of_contact_id];
+    const affiliation =
+        project.affiliation_id === null
+            ? null
+            : additionalData.affiliations[project.affiliation_id];
+    const principalInvestigatorLoading =
+        project.principal_investigator_id !== null &&
+        principalInvestigator === undefined;
+    const personOfContactLoading =
+        project.person_of_contact_id !== null && personOfContact === undefined;
+    const affiliationLoading =
+        project.affiliation_id !== null && affiliation === undefined;
+
+    function unavailable(): React.ReactElement {
+        return <i>not available</i>;
+    }
+
+    function loading(): React.ReactElement {
+        return <Skeleton variant="text" width={100} />;
+    }
+
+    function affiliationName(): React.ReactNode {
+        if (affiliationLoading) {
+            return loading();
+        }
+        if (affiliation === null || affiliation === undefined) {
+            return unavailable();
+        }
+        if (affiliation.organization !== null) {
+            return affiliation.institute === null
+                ? affiliation.organization.name
+                : `${affiliation.organization.name} (${affiliation.institute.name})`;
+        }
+        return affiliation.institute === null
+            ? unavailable()
+            : affiliation.institute.name;
+    }
+
+    function valueOrUnavailable(value: string | null): React.ReactNode {
+        return value === null || value.length === 0 ? unavailable() : value;
+    }
+
+    function personName(person: typeof principalInvestigator): React.ReactNode {
+        if (person === undefined || person === null) {
+            return unavailable();
+        }
+        const name = `${person.firstname} ${person.lastname}`.trim();
+        return name.length === 0 ? unavailable() : name;
+    }
 
     const stateBackgroundColors: (string | undefined)[] = Array(
         project.state_machine.current_states.length
     ).fill(undefined);
-    const stateNames: string[] = JSON.parse(
-        JSON.stringify(project.state_machine.current_states)
+    const stateNames: string[] = project.state_machine.current_states.map(
+        (stateId: string) => stateTypeName(stateId, frontendConfig)
     );
     project.state_machine.current_states.forEach(
         (stateId: string, index: number) => {
-            _.keys(frontendConfig?.state_event_names).forEach(
-                (state: string) => {
-                    if (state === stateId) {
-                        stateBackgroundColors[index] = stateTypeColor(
-                            state,
-                            frontendConfig
-                        );
-                        stateNames[index] = stateTypeName(
-                            state,
-                            frontendConfig
-                        );
-                    }
-                }
+            stateBackgroundColors[index] = stateTypeColor(
+                stateId,
+                frontendConfig
             );
         }
     );
@@ -104,12 +155,18 @@ export default function ProjectSearchResult({
                 <CardContent sx={{ p: 0 }}>
                     <Box
                         sx={{
-                            display: "flex",
-                            flexDirection: isSmallScreen ? "column" : "row",
+                            display: { xs: "flex", sm: "grid" },
+                            flexDirection: "column",
+                            gridTemplateColumns: {
+                                sm: "auto minmax(0, 1fr) auto",
+                            },
+                            gridTemplateRows: { sm: "auto auto" },
                         }}
                     >
                         <Box
                             sx={{
+                                gridColumn: { sm: 1 },
+                                gridRow: { sm: "1 / -1" },
                                 writingMode: isSmallScreen
                                     ? "horizontal-tb"
                                     : "vertical-lr",
@@ -132,41 +189,59 @@ export default function ProjectSearchResult({
                         </Box>
                         <Box
                             sx={{
+                                gridColumn: { sm: 2 },
+                                gridRow: { sm: 1 },
                                 py: 1,
                                 ml: 1,
                                 flexGrow: 2,
                                 minWidth: 0,
                             }}
                         >
-                            <Typography
-                                sx={{ fontSize: 14 }}
-                                color="text.secondary"
-                                gutterBottom
-                            >
-                                {project.source === null ? (
-                                    "source information unavailable"
-                                ) : (
-                                    <>
-                                        #{project.source.foreign_id} (
-                                        {project.source.name})
-                                    </>
-                                )}
-                            </Typography>
-                            <Typography
-                                variant={isSmallScreen ? "h6" : "h5"}
-                                component="div"
-                            >
-                                {project.abbreviation === null &&
-                                project.title === null
-                                    ? "no title or abbreviation available"
-                                    : ""}
-                                {project.abbreviation
-                                    ? project.abbreviation
-                                    : project.title}
-                            </Typography>
+                            {displayConfig.source ? (
+                                <Typography
+                                    sx={{ fontSize: 14 }}
+                                    color="text.secondary"
+                                    gutterBottom
+                                >
+                                    {project.source === null ? (
+                                        unavailable()
+                                    ) : (
+                                        <>
+                                            #{project.source.foreign_id} (
+                                            {project.source.name})
+                                        </>
+                                    )}
+                                </Typography>
+                            ) : null}
+                            {displayConfig.abbreviationTitle ? (
+                                <Typography
+                                    variant={isSmallScreen ? "h6" : "h5"}
+                                    component="div"
+                                >
+                                    {valueOrUnavailable(
+                                        project.abbreviation || project.title
+                                    )}
+                                </Typography>
+                            ) : null}
+                            {displayConfig.isActive ? (
+                                <Chip
+                                    label={
+                                        project.is_active
+                                            ? "active"
+                                            : "inactive"
+                                    }
+                                    size="small"
+                                    color={
+                                        project.is_active ? "success" : "error"
+                                    }
+                                    sx={{ mt: 0.5 }}
+                                />
+                            ) : null}
                         </Box>
                         <Box
                             sx={{
+                                gridColumn: { sm: 3 },
+                                gridRow: { sm: 1 },
                                 pt: isSmallScreen ? 0 : "8px",
                                 pr: "6px",
                                 pb: isSmallScreen ? 1 : 0,
@@ -177,23 +252,98 @@ export default function ProjectSearchResult({
                                 gap: "5px",
                             }}
                         >
-                            {project.state_machine.current_states.map(
-                                (stateId: string, index: number) => {
-                                    return (
-                                        <Chip
-                                            key={stateId}
-                                            label={stateNames[index]}
-                                            size="small"
-                                            sx={{
-                                                background:
-                                                    stateBackgroundColors[
-                                                        index
-                                                    ],
-                                            }}
-                                        />
-                                    );
-                                }
+                            {displayConfig.currentStates
+                                ? project.state_machine.current_states
+                                      .length === 0
+                                    ? unavailable()
+                                    : project.state_machine.current_states.map(
+                                          (stateId: string, index: number) => (
+                                              <Chip
+                                                  key={stateId}
+                                                  label={stateNames[index]}
+                                                  size="small"
+                                                  sx={{
+                                                      backgroundColor:
+                                                          stateBackgroundColors[
+                                                              index
+                                                          ],
+                                                  }}
+                                              />
+                                          )
+                                      )
+                                : null}
+                        </Box>
+                        <Box
+                            sx={{
+                                gridColumn: { sm: "2 / -1" },
+                                gridRow: { sm: 2 },
+                                flexGrow: 2,
+                                minWidth: 0,
+                            }}
+                        >
+                            {(displayConfig.principalInvestigator ||
+                                displayConfig.personOfContact ||
+                                displayConfig.start ||
+                                displayConfig.end) && (
+                                <Box
+                                    sx={{
+                                        display: "grid",
+                                        gridTemplateColumns: isSmallScreen
+                                            ? "1fr"
+                                            : "minmax(0, 1fr) minmax(0, 1fr)",
+                                        gap: "4px 16px",
+                                        px: 1,
+                                        pb: 1,
+                                    }}
+                                >
+                                    {displayConfig.principalInvestigator ? (
+                                        <Typography variant="body2">
+                                            Principal Investigator:{" "}
+                                            {principalInvestigatorLoading
+                                                ? loading()
+                                                : personName(
+                                                      principalInvestigator
+                                                  )}
+                                        </Typography>
+                                    ) : null}
+                                    {displayConfig.start ? (
+                                        <Typography variant="body2">
+                                            Start:{" "}
+                                            {project.start === null
+                                                ? unavailable()
+                                                : isoToLocaleString(
+                                                      project.start
+                                                  )}
+                                        </Typography>
+                                    ) : null}
+                                    {displayConfig.personOfContact ? (
+                                        <Typography variant="body2">
+                                            Person of Contact:{" "}
+                                            {personOfContactLoading
+                                                ? loading()
+                                                : personName(personOfContact)}
+                                        </Typography>
+                                    ) : null}
+                                    {displayConfig.end ? (
+                                        <Typography variant="body2">
+                                            End:{" "}
+                                            {project.end === null
+                                                ? unavailable()
+                                                : isoToLocaleString(
+                                                      project.end
+                                                  )}
+                                        </Typography>
+                                    ) : null}
+                                </Box>
                             )}
+                            {displayConfig.affiliation ? (
+                                <Typography
+                                    variant="body2"
+                                    sx={{ px: 1, pb: 1 }}
+                                >
+                                    Affiliation: {affiliationName()}
+                                </Typography>
+                            ) : null}
                         </Box>
                     </Box>
                 </CardContent>

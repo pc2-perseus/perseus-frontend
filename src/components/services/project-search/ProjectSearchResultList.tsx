@@ -9,13 +9,18 @@ import { Box, Button, Divider } from "@mui/material";
 import Project from "../../../interfaces/Project.ts";
 import ProjectSearchResult from "./ProjectSearchResult.tsx";
 import isProjectArchived from "../../../utils/isProjectArchived.ts";
+import ProjectSearchResultDisplayConfig from "../../../interfaces/ProjectSearchResultDisplayConfig.ts";
+import useProjectSearchResultDisplayConfig from "./useProjectSearchResultDisplayConfig.ts";
+import useProjectSearchResultAdditionalData from "./useProjectSearchResultAdditionalData.ts";
 
 export default function ProjectSearchResultList({
     searchResults,
     isSearchActive = true,
+    displayConfig,
 }: {
     searchResults: Project[];
     isSearchActive?: boolean;
+    displayConfig?: ProjectSearchResultDisplayConfig;
 }): React.ReactElement {
     const [displayedResults, setDisplayedResults] = React.useState<number>(25);
     const [selectedResult, setSelectedResult] = React.useState<number | null>(
@@ -24,6 +29,12 @@ export default function ProjectSearchResultList({
     const selectedResultRef = React.useRef(null);
     const [executeNavigation, setExecuteNavigation] =
         React.useState<boolean>(false);
+    const [storedDisplayConfig] = useProjectSearchResultDisplayConfig();
+    const resultDisplayConfig = displayConfig ?? storedDisplayConfig;
+    const additionalData = useProjectSearchResultAdditionalData(
+        searchResults,
+        resultDisplayConfig
+    );
 
     const navigate = useNavigate();
 
@@ -144,6 +155,8 @@ export default function ProjectSearchResultList({
                                     <div ref={selectedResultRef}>
                                         <ProjectSearchResult
                                             project={result}
+                                            displayConfig={resultDisplayConfig}
+                                            additionalData={additionalData}
                                             isSelected={isSelected}
                                             isEdge={isEdge}
                                         />
@@ -151,6 +164,8 @@ export default function ProjectSearchResultList({
                                 ) : (
                                     <ProjectSearchResult
                                         project={result}
+                                        displayConfig={resultDisplayConfig}
+                                        additionalData={additionalData}
                                         isSelected={isSelected}
                                         isEdge={isEdge}
                                     />
@@ -191,6 +206,8 @@ export default function ProjectSearchResultList({
                                     <div ref={selectedResultRef}>
                                         <ProjectSearchResult
                                             project={result}
+                                            displayConfig={resultDisplayConfig}
+                                            additionalData={additionalData}
                                             isSelected={isSelected}
                                             isEdge={
                                                 index === 0 &&
@@ -216,6 +233,8 @@ export default function ProjectSearchResultList({
                                 ) : (
                                     <ProjectSearchResult
                                         project={result}
+                                        displayConfig={resultDisplayConfig}
+                                        additionalData={additionalData}
                                         isSelected={isSelected}
                                         isEdge={
                                             index === 0 &&

@@ -6,11 +6,16 @@ import Project from "../../../interfaces/Project.ts";
 import Cluster from "../../../interfaces/Cluster.ts";
 import Resource from "../../../interfaces/Resource.ts";
 import clusterMatch from "../../../utils/clusterMatch.ts";
-import resourceMatch from "../../../utils/resourceMatch.ts";
 import formatNumber from "../../../utils/formatNumber.ts";
-import resourceDisplayValue from "../../../utils/resourceDisplayValue.ts";
+import displayValue from "../../../utils/displayValue.ts";
 import isProjectArchived from "../../../utils/isProjectArchived.ts";
 import projectDisplayName from "../../../utils/projectDisplayName.ts";
+import {
+    buildResourceTree,
+    descendantIds,
+    flattenResourceTreeNodes,
+    ResourceTreeNode,
+} from "../../../utils/resourceTree.ts";
 
 interface ResourceUsageRow {
     id: string;
@@ -19,6 +24,7 @@ interface ResourceUsageRow {
     resourceName: string;
     value: number;
     unit: string;
+    depth: number;
 }
 
 export default function PersonResourcesPanel({
@@ -61,6 +67,8 @@ export default function PersonResourcesPanel({
             return [];
         }
 
+        // resources within a project are ordered by the resource tree, the
+        // stable sort by project name keeps that order
         return Object.keys(usage)
             .flatMap((projectOid: string) => {
                 const project: Project | undefined = projects.find(
@@ -80,8 +88,22 @@ export default function PersonResourcesPanel({
                     );
                 });
 
-                return Array.from(aggregatedUsage.entries()).map(
-                    ([resourceId, totalValue]) => {
+                // group children below their parents, parents show the
+                // combined usage of themselves and all their children
+                const resourceTree: ResourceTreeNode[] = buildResourceTree(
+                    Array.from(aggregatedUsage.keys()),
+                    resources,
+                    clusters
+                );
+
+                return flattenResourceTreeNodes(resourceTree).map(
+                    ({ node, depth }) => {
+                        const resourceId: string = node.resourceId;
+                        const totalValue: number = descendantIds(node).reduce(
+                            (sum: number, id: string) =>
+                                sum + (aggregatedUsage.get(id) ?? 0),
+                            0
+                        );
                         const matchedCluster: Cluster | undefined =
                             clusterMatch(
                                 { resource_id: resourceId },
@@ -89,10 +111,7 @@ export default function PersonResourcesPanel({
                                 clusters
                             );
                         const matchedResource: Resource | undefined =
-                            resourceMatch(
-                                { resource_id: resourceId },
-                                resources
-                            );
+                            node.resource;
 
                         return {
                             id: projectOid + "-" + resourceId,
@@ -102,20 +121,15 @@ export default function PersonResourcesPanel({
                             ),
                             clusterName: matchedCluster?.name ?? "",
                             resourceName: matchedResource?.name ?? "",
-                            value: resourceDisplayValue(
-                                totalValue,
-                                matchedResource
-                            ),
+                            value: displayValue(totalValue, matchedResource),
                             unit: matchedResource?.display_unit ?? "",
+                            depth: depth,
                         };
                     }
                 );
             })
-            .sort(
-                (left: ResourceUsageRow, right: ResourceUsageRow) =>
-                    left.projectName.localeCompare(right.projectName) ||
-                    left.clusterName.localeCompare(right.clusterName) ||
-                    left.resourceName.localeCompare(right.resourceName)
+            .sort((left: ResourceUsageRow, right: ResourceUsageRow) =>
+                left.projectName.localeCompare(right.projectName)
             );
     }, [clusters, projects, resources, usage]);
 
@@ -177,6 +191,11 @@ export default function PersonResourcesPanel({
             headerName: "Resource",
             flex: 1,
             minWidth: 140,
+            renderCell: (params) => (
+                <Box component="span" sx={{ pl: params.row.depth * 3 }}>
+                    {params.value}
+                </Box>
+            ),
         },
         {
             field: "value",
@@ -197,11 +216,8 @@ export default function PersonResourcesPanel({
                 rows={rows}
                 density="compact"
                 showToolbar
-                initialState={{
-                    sorting: {
-                        sortModel: [{ field: "projectName", sort: "asc" }],
-                    },
-                }}
+                // sorting by column would separate children from their parents
+                disableColumnSorting
                 paginationModel={paginationModel}
                 onPaginationModelChange={setPaginationModel}
                 pageSizeOptions={[10, 25, 50]}

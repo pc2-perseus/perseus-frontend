@@ -18,6 +18,7 @@ import {
     scaledDecimalInputToNumber,
     scaledValueToDecimalString,
 } from "../../../../utils/decimalUnits.ts";
+import limitMatch from "../../../../utils/limitMatch.ts";
 
 export default function EditComputeProjectLimits({
     computeProjectId,
@@ -40,17 +41,9 @@ export default function EditComputeProjectLimits({
 }): React.ReactElement {
     const theme: Theme = useTheme();
 
-    function limitMatch(limitValue: LimitValue): Limit | undefined {
-        try {
-            return limits.filter((l) => l.id === limitValue.limit_id)[0];
-        } catch {
-            return undefined;
-        }
-    }
-
     function sortLimitValues(lv1: LimitValue, lv2: LimitValue) {
-        const l1: Limit | undefined = limitMatch(lv1);
-        const l2: Limit | undefined = limitMatch(lv2);
+        const l1: Limit | undefined = limitMatch(lv1, limits);
+        const l2: Limit | undefined = limitMatch(lv2, limits);
 
         if (l1 === undefined && l2 !== undefined) {
             return -1;
@@ -242,8 +235,10 @@ export default function EditComputeProjectLimits({
                                               ? limitValue.value
                                               : 0;
 
-                                    const limit: Limit | undefined =
-                                        limitMatch(limitValue);
+                                    const limit: Limit | undefined = limitMatch(
+                                        limitValue,
+                                        limits
+                                    );
 
                                     const limitName: string =
                                         limit !== undefined

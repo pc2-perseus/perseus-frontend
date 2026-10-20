@@ -2,11 +2,10 @@
 import makeAPICall from "./makeAPICall.ts";
 import HTTPMethod from "./HTTPMethod.ts";
 import APIResponse from "./APIResponse.ts";
-import { Task } from "../components/states/StateTasksOverview.tsx";
 
 export default async function unassignTask(
     state_id: string,
-    task: Task
+    task: { id: string; project_id: string }
 ): Promise<boolean> {
     const call: APIResponse<object> = await makeAPICall<object>(
         HTTPMethod.DELETE,

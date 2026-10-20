@@ -67,6 +67,19 @@ import {
 } from "../../../../utils/decimalUnits.ts";
 import LoadingBar from "../../../LoadingBar.tsx";
 import ResourcePriority from "../../../../interfaces/ResourcePriority.ts";
+import clusterMatch from "../../../../utils/clusterMatch.ts";
+import displayUnit from "../../../../utils/displayUnit.ts";
+import displayValue from "../../../../utils/displayValue.ts";
+import {
+    activeOverwrites,
+    effectivePriority,
+    effectiveValue,
+    upcomingOverwrites,
+} from "../../../../utils/overwrites.ts";
+import {
+    descendantIds,
+    ResourceTreeNode,
+} from "../../../../utils/resourceTree.ts";
 
 dayjs.extend(utc);
 dayjs.extend(updateLocale);
@@ -75,12 +88,13 @@ dayjs.updateLocale("en", {
 });
 
 export default function ComputeProjectResourceRow({
-    resource,
-    cluster,
+    node,
+    depth,
+    resources,
+    clusters,
     priorities,
-    grantedResourceValue,
-    used,
-    maxUsed,
+    grantedResources,
+    usedResources,
     isLast,
     onResourceBlock,
     onResourceUnblock,
@@ -88,12 +102,14 @@ export default function ComputeProjectResourceRow({
     onResourceOverwriteEdit,
     showOverrideActions,
 }: {
-    resource: Resource | undefined;
-    cluster: Cluster | undefined;
+    node: ResourceTreeNode;
+    depth: number;
+    resources: Resource[];
+    clusters: Cluster[];
     priorities: ResourcePriority[];
-    grantedResourceValue: ResourceValue;
-    used: number | null | undefined;
-    maxUsed: number | null | undefined;
+    grantedResources: ResourceValue[];
+    usedResources:
+        { resourceId: string; value: number; max: number }[] | null | undefined;
     isLast: boolean;
     onResourceBlock: (resourceValue: ResourceValue) => void;
     onResourceUnblock: (resourceValue: ResourceValue) => void;
@@ -107,6 +123,44 @@ export default function ComputeProjectResourceRow({
     ) => void;
     showOverrideActions: boolean;
 }): React.ReactElement {
+    const resource: Resource | undefined = node.resource;
+    const cluster: Cluster | undefined = clusterMatch(
+        { resource_id: node.resourceId },
+        resources,
+        clusters
+    );
+
+    const ownResourceValue: ResourceValue | undefined = grantedResources.find(
+        (rv: ResourceValue) => rv.resource_id === node.resourceId
+    );
+
+    // a parent with a granted amount of 0 is treated like a parent without
+    // own granted value, unless there is still something to manage on it
+    const hasActualGrant: boolean =
+        ownResourceValue !== undefined &&
+        (node.children.length === 0 ||
+            ownResourceValue.value > 0 ||
+            ownResourceValue.blocked ||
+            activeOverwrites(ownResourceValue.overwrites).length > 0 ||
+            upcomingOverwrites(ownResourceValue.overwrites).length > 0);
+
+    // own granted value, undefined for parents which are only shown because
+    // of their granted children
+    const grantedResourceValue: ResourceValue | undefined = hasActualGrant
+        ? ownResourceValue
+        : undefined;
+
+    // granted values of this resource and all its children combined
+    const subtreeIds: string[] = descendantIds(node);
+    const subtreeResourceValues: ResourceValue[] = grantedResources.filter(
+        (rv: ResourceValue) => subtreeIds.includes(rv.resource_id)
+    );
+
+    const [used, maxUsed]: [
+        number | null | undefined,
+        number | null | undefined,
+    ] = subtreeUsage();
+
     const [showEntity, setShowEntity] = React.useState<boolean>(false);
     const [showOverwriteDialog, setShowOverwriteDialog] =
         React.useState<boolean>(false);
@@ -114,8 +168,8 @@ export default function ComputeProjectResourceRow({
         React.useState<ResourceValueOverwrite>({
             overwrite_id: "",
             type: "SET_VALUE",
-            start: grantedResourceValue.start,
-            end: grantedResourceValue.end,
+            start: grantedResourceValue?.start ?? "",
+            end: grantedResourceValue?.end ?? "",
             value: null,
             comment: null,
         });
@@ -125,35 +179,49 @@ export default function ComputeProjectResourceRow({
     const theme: Theme = useTheme();
 
     const resourceName: string =
-        resource !== undefined
-            ? resource.name
-            : grantedResourceValue.resource_id;
+        resource !== undefined ? resource.name : node.resourceId;
 
-    const resourceUnit: string =
-        resource?.display_unit === null || resource?.display_unit === undefined
-            ? ""
-            : resource?.display_unit;
+    const resourceUnit: string = displayUnit(resource);
 
-    function realValue(resourceValue: ResourceValue): React.ReactElement {
-        let current: number = resourceValue.value;
-        let start: number = new Date(resourceValue.start).valueOf();
-        activeOverwrites(resourceValue.overwrites).forEach(
-            (item: ResourceValueOverwrite) => {
-                const itemStart = new Date(item.start).valueOf();
-                if (item.type === "SET_VALUE" && start <= itemStart) {
-                    current = Number(item.value);
-                    start = itemStart;
-                }
-            }
+    // combined [used, maxUsed] of this resource and its children, undefined
+    // while the usage is still loading and null if there is no usage data
+    function subtreeUsage(): [
+        number | null | undefined,
+        number | null | undefined,
+    ] {
+        if (usedResources === undefined) {
+            return [undefined, undefined];
+        }
+        if (usedResources === null) {
+            return [null, null];
+        }
+        const entries: { resourceId: string; value: number; max: number }[] =
+            usedResources.filter(
+                (entry: { resourceId: string; value: number; max: number }) =>
+                    subtreeIds.includes(entry.resourceId)
+            );
+        if (entries.length === 0) {
+            return [null, null];
+        }
+        return [
+            entries.reduce((sum, entry) => sum + entry.value, 0),
+            entries.reduce((sum, entry) => sum + entry.max, 0),
+        ];
+    }
+
+    function realValue(resourceValues: ResourceValue[]): React.ReactElement {
+        const current: number = resourceValues.reduce(
+            (sum: number, rv: ResourceValue) => sum + effectiveValue(rv),
+            0
+        );
+        const overwritten: boolean = resourceValues.some(
+            (rv: ResourceValue) => effectiveValue(rv) !== rv.value
         );
         const formattedValue: string = formatNumber(
-            current /
-                (resource?.display_unit_factor !== undefined
-                    ? resource?.display_unit_factor
-                    : 1)
+            displayValue(current, resource)
         );
 
-        return current !== resourceValue.value ? (
+        return overwritten ? (
             <span style={{ color: theme.palette.primary.main }}>
                 {formattedValue} {resourceUnit}
             </span>
@@ -165,33 +233,29 @@ export default function ComputeProjectResourceRow({
     }
 
     function usageValue(
-        resourceValue: ResourceValue,
+        resourceValues: ResourceValue[],
         value: number | null | undefined
     ): React.ReactElement {
         if (value === undefined) {
             return <LoadingBar />;
         }
-        if (value === null || (value === 0 && maxUsed === 0)) {
+        if (
+            value === null ||
+            (value === 0 && maxUsed === 0) ||
+            resourceValues.length === 0
+        ) {
             return <i>no data available</i>;
         }
 
-        let max: number = resourceValue.value;
-        let start: number = new Date(resourceValue.start).valueOf();
-        activeOverwrites(resourceValue.overwrites).forEach(
-            (item: ResourceValueOverwrite) => {
-                const itemStart = new Date(item.start).valueOf();
-                if (item.type === "SET_VALUE" && start <= itemStart) {
-                    max = Number(item.value);
-                    start = itemStart;
-                }
-            }
+        // all values of one row share the same phase
+        const resourceValue: ResourceValue = resourceValues[0];
+        const max: number = resourceValues.reduce(
+            (sum: number, rv: ResourceValue) => sum + effectiveValue(rv),
+            0
         );
 
         const formattedValue: string = formatNumber(
-            value /
-                (resource?.display_unit_factor !== undefined
-                    ? resource?.display_unit_factor
-                    : 1)
+            displayValue(value, resource)
         );
 
         let usedPercent: number = 0;
@@ -301,17 +365,7 @@ export default function ComputeProjectResourceRow({
     }
 
     function realPriority(resourceValue: ResourceValue) {
-        let current: number = resourceValue.priority;
-        let start: number = new Date(resourceValue.start).valueOf();
-        activeOverwrites(resourceValue.overwrites).forEach(
-            (item: ResourceValueOverwrite) => {
-                const itemStart = new Date(item.start).valueOf();
-                if (item.type === "SET_PRIORITY" && start <= itemStart) {
-                    current = Number(item.value);
-                    start = itemStart;
-                }
-            }
-        );
+        const current: number = effectivePriority(resourceValue);
         const currentPriority: ResourcePriority | undefined = priorities.find(
             (priority: ResourcePriority) => priority.value === current
         );
@@ -359,40 +413,10 @@ export default function ComputeProjectResourceRow({
         );
     }
 
-    function activeOverwrites(
-        overwrites: ResourceValueOverwrite[]
-    ): ResourceValueOverwrite[] {
-        const now = Date.now();
-        return overwrites
-            .filter(
-                (item: ResourceValueOverwrite) =>
-                    now >= new Date(item.start).valueOf() &&
-                    now <= new Date(item.end).valueOf()
-            )
-            .sort(
-                (ov1: ResourceValueOverwrite, ov2: ResourceValueOverwrite) =>
-                    new Date(ov1.start).valueOf() -
-                    new Date(ov2.start).valueOf()
-            );
-    }
-
-    function upcomingOverwrites(
-        overwrites: ResourceValueOverwrite[]
-    ): ResourceValueOverwrite[] {
-        const now = Date.now();
-        return overwrites
-            .filter(
-                (item: ResourceValueOverwrite) =>
-                    now <= new Date(item.start).valueOf()
-            )
-            .sort(
-                (ov1: ResourceValueOverwrite, ov2: ResourceValueOverwrite) =>
-                    new Date(ov1.start).valueOf() -
-                    new Date(ov2.start).valueOf()
-            );
-    }
-
     function addOverwrite() {
+        if (grantedResourceValue === undefined) {
+            return;
+        }
         setWorkingOverwrite({
             overwrite_id: "",
             type: "SET_VALUE",
@@ -410,6 +434,9 @@ export default function ComputeProjectResourceRow({
     }
 
     function stopOverwrite(overwrite: ResourceValueOverwrite) {
+        if (grantedResourceValue === undefined) {
+            return;
+        }
         overwrite.end = new Date().toISOString();
         onResourceOverwriteEdit(grantedResourceValue, overwrite);
     }
@@ -480,11 +507,11 @@ export default function ComputeProjectResourceRow({
     }
 
     function ResourceIcon({
-        resourceValue,
+        resourceValues,
     }: {
-        resourceValue: ResourceValue;
+        resourceValues: ResourceValue[];
     }): React.ReactElement {
-        if (resourceValue.blocked) {
+        if (resourceValues.some((rv: ResourceValue) => rv.blocked)) {
             return (
                 <ErrorIcon
                     color="error"
@@ -494,7 +521,12 @@ export default function ComputeProjectResourceRow({
                 />
             );
         }
-        if (activeOverwrites(resourceValue.overwrites).length > 0) {
+        if (
+            resourceValues.some(
+                (rv: ResourceValue) =>
+                    activeOverwrites(rv.overwrites).length > 0
+            )
+        ) {
             return (
                 <InfoIcon
                     color="primary"
@@ -599,11 +631,10 @@ export default function ComputeProjectResourceRow({
                                 ) {
                                     realOverwriteValue =
                                         formatNumber(
-                                            overwrite.value /
-                                                (resource?.display_unit_factor !==
-                                                undefined
-                                                    ? resource?.display_unit_factor
-                                                    : 1)
+                                            displayValue(
+                                                overwrite.value,
+                                                resource
+                                            )
                                         ) +
                                         " " +
                                         resourceUnit;
@@ -708,6 +739,10 @@ export default function ComputeProjectResourceRow({
         );
     }
 
+    const hasChildren: boolean = node.children.length > 0;
+    // the row itself only draws the closing border if nothing follows below
+    const rowIsLast: boolean = isLast && (!showEntity || !hasChildren);
+
     return (
         <>
             <TableRow
@@ -725,22 +760,30 @@ export default function ComputeProjectResourceRow({
                         borderBottom: "none",
                     }}
                 >
-                    <ResourceIcon resourceValue={grantedResourceValue} />
+                    <ResourceIcon
+                        resourceValues={
+                            grantedResourceValue !== undefined
+                                ? [grantedResourceValue]
+                                : subtreeResourceValues
+                        }
+                    />
                 </TableCell>
-                <TableCell sx={{ borderBottom: "none" }}>
+                <TableCell sx={{ borderBottom: "none", pl: 2 + depth * 3 }}>
                     {resourceName}
                 </TableCell>
                 <TableCell sx={{ borderBottom: "none" }}>
                     {cluster !== undefined ? cluster.name : <i>unknown</i>}
                 </TableCell>
                 <TableCell sx={{ borderBottom: "none" }}>
-                    {realPriority(grantedResourceValue)}
+                    {grantedResourceValue !== undefined
+                        ? realPriority(grantedResourceValue)
+                        : ""}
                 </TableCell>
                 <TableCell sx={{ borderBottom: "none" }}>
-                    {realValue(grantedResourceValue)}
+                    {realValue(subtreeResourceValues)}
                 </TableCell>
                 <TableCell sx={{ borderBottom: "none" }}>
-                    {usageValue(grantedResourceValue, used)}
+                    {usageValue(subtreeResourceValues, used)}
                 </TableCell>
 
                 <TableCell sx={{ borderBottom: "none" }}>
@@ -761,92 +804,65 @@ export default function ComputeProjectResourceRow({
                     </IconButton>
                 </TableCell>
             </TableRow>
-            <TableRow>
-                <TableCell
-                    sx={{ py: 0, borderBottom: isLast ? "none" : undefined }}
-                />
-                <TableCell
-                    colSpan={6}
-                    sx={{
-                        py: 0,
-                        pr: 0,
-                        borderBottom: isLast ? "none" : undefined,
-                    }}
-                >
-                    <Collapse in={showEntity}>
-                        <Divider />
-                        <Box
-                            sx={{
-                                py: 1,
-                                pr: 2,
-                                display: "flex",
-                                justifyContent: "space-between",
-                            }}
-                        >
+            {grantedResourceValue !== undefined ? (
+                <TableRow>
+                    <TableCell
+                        sx={{
+                            py: 0,
+                            borderBottom: rowIsLast ? "none" : undefined,
+                        }}
+                    />
+                    <TableCell
+                        colSpan={6}
+                        sx={{
+                            py: 0,
+                            pr: 0,
+                            borderBottom: rowIsLast ? "none" : undefined,
+                        }}
+                    >
+                        <Collapse in={showEntity}>
+                            <Divider />
                             <Box
                                 sx={{
+                                    py: 1,
+                                    pr: 2,
                                     display: "flex",
-                                    flexDirection: "column",
+                                    justifyContent: "space-between",
                                 }}
                             >
-                                <Typography
-                                    variant="caption"
-                                    component="div"
-                                    sx={{
-                                        opacity: 0.6,
-                                        mb: 1,
-                                        pr: 1,
-                                    }}
-                                >
-                                    Active partitions
-                                </Typography>
-                                <Card
-                                    variant="outlined"
-                                    sx={{ p: 1, flexGrow: 1 }}
-                                >
-                                    <ActivePartitions
-                                        resourceValue={grantedResourceValue}
-                                    />
-                                </Card>
-                            </Box>
-                            <Box
-                                sx={{
-                                    mx: showOverrideActions ? 1 : undefined,
-                                    ml: showOverrideActions ? undefined : 1,
-                                    flexGrow: 1,
-                                    display: "flex",
-                                    flexDirection: "column",
-                                }}
-                            >
-                                <Typography
-                                    variant="caption"
-                                    component="div"
-                                    sx={{
-                                        opacity: 0.6,
-                                        mb: 1,
-                                    }}
-                                >
-                                    Active & upcoming overwrites
-                                </Typography>
-                                <Card
-                                    variant="outlined"
-                                    sx={{
-                                        width: "100%",
-                                        flexGrow: 1,
-                                        overflow: "hidden",
-                                    }}
-                                >
-                                    <OverwritesTable
-                                        resourceValue={grantedResourceValue}
-                                    />
-                                </Card>
-                            </Box>
-                            {showOverrideActions ? (
                                 <Box
                                     sx={{
                                         display: "flex",
                                         flexDirection: "column",
-                                        justifyContent: "center",
+                                    }}
+                                >
+                                    <Typography
+                                        variant="caption"
+                                        component="div"
+                                        sx={{
+                                            opacity: 0.6,
+                                            mb: 1,
+                                            pr: 1,
+                                        }}
+                                    >
+                                        Active partitions
+                                    </Typography>
+                                    <Card
+                                        variant="outlined"
+                                        sx={{ p: 1, flexGrow: 1 }}
+                                    >
+                                        <ActivePartitions
+                                            resourceValue={grantedResourceValue}
+                                        />
+                                    </Card>
+                                </Box>
+                                <Box
+                                    sx={{
+                                        mx: showOverrideActions ? 1 : undefined,
+                                        ml: showOverrideActions ? undefined : 1,
+                                        flexGrow: 1,
+                                        display: "flex",
+                                        flexDirection: "column",
                                     }}
                                 >
                                     <Typography
@@ -857,161 +873,333 @@ export default function ComputeProjectResourceRow({
                                             mb: 1,
                                         }}
                                     >
-                                        Actions
+                                        Active & upcoming overwrites
                                     </Typography>
-                                    <Button
-                                        size="small"
-                                        variant="contained"
-                                        color="primary"
-                                        fullWidth
-                                        onClick={addOverwrite}
-                                        sx={{ flexGrow: 1, mb: 0.5 }}
+                                    <Card
+                                        variant="outlined"
+                                        sx={{
+                                            width: "100%",
+                                            flexGrow: 1,
+                                            overflow: "hidden",
+                                        }}
                                     >
-                                        Add overwrite
-                                    </Button>
-                                    <Button
-                                        size="small"
-                                        variant="contained"
-                                        color={
-                                            grantedResourceValue.blocked
-                                                ? "success"
-                                                : "error"
+                                        <OverwritesTable
+                                            resourceValue={grantedResourceValue}
+                                        />
+                                    </Card>
+                                </Box>
+                                {showOverrideActions ? (
+                                    <Box
+                                        sx={{
+                                            display: "flex",
+                                            flexDirection: "column",
+                                            justifyContent: "center",
+                                        }}
+                                    >
+                                        <Typography
+                                            variant="caption"
+                                            component="div"
+                                            sx={{
+                                                opacity: 0.6,
+                                                mb: 1,
+                                            }}
+                                        >
+                                            Actions
+                                        </Typography>
+                                        <Button
+                                            size="small"
+                                            variant="contained"
+                                            color="primary"
+                                            fullWidth
+                                            onClick={addOverwrite}
+                                            sx={{ flexGrow: 1, mb: 0.5 }}
+                                        >
+                                            Add overwrite
+                                        </Button>
+                                        <Button
+                                            size="small"
+                                            variant="contained"
+                                            color={
+                                                grantedResourceValue.blocked
+                                                    ? "success"
+                                                    : "error"
+                                            }
+                                            onClick={() => {
+                                                grantedResourceValue.blocked
+                                                    ? onResourceUnblock(
+                                                          grantedResourceValue
+                                                      )
+                                                    : onResourceBlock(
+                                                          grantedResourceValue
+                                                      );
+                                            }}
+                                            fullWidth
+                                            sx={{ flexGrow: 1 }}
+                                        >
+                                            {grantedResourceValue.blocked
+                                                ? "Unblock"
+                                                : "Block"}{" "}
+                                            resource
+                                        </Button>
+                                    </Box>
+                                ) : (
+                                    <></>
+                                )}
+                            </Box>
+                        </Collapse>
+                    </TableCell>
+                </TableRow>
+            ) : (
+                // no details without own granted value, this row only draws
+                // the separator line below the main row
+                <TableRow>
+                    <TableCell
+                        colSpan={7}
+                        sx={{
+                            p: 0,
+                            borderBottom: rowIsLast ? "none" : undefined,
+                        }}
+                    />
+                </TableRow>
+            )}
+            {showEntity
+                ? node.children.map(
+                      (child: ResourceTreeNode, index: number) => (
+                          <ComputeProjectResourceRow
+                              node={child}
+                              depth={depth + 1}
+                              resources={resources}
+                              clusters={clusters}
+                              priorities={priorities}
+                              grantedResources={grantedResources}
+                              usedResources={usedResources}
+                              isLast={
+                                  isLast && index + 1 >= node.children.length
+                              }
+                              onResourceBlock={onResourceBlock}
+                              onResourceUnblock={onResourceUnblock}
+                              onResourceOverwriteAdd={onResourceOverwriteAdd}
+                              onResourceOverwriteEdit={onResourceOverwriteEdit}
+                              showOverrideActions={showOverrideActions}
+                              key={child.resourceId}
+                          />
+                      )
+                  )
+                : ""}
+            {grantedResourceValue !== undefined ? (
+                <Dialog
+                    open={showOverwriteDialog}
+                    onClose={() => {
+                        setShowOverwriteDialog(false);
+                    }}
+                    maxWidth="md"
+                    fullWidth
+                >
+                    <DialogTitle>
+                        {workingOverwrite.overwrite_id.length === 0
+                            ? "Add"
+                            : "Edit"}{" "}
+                        overwrite
+                    </DialogTitle>
+                    <DialogContent>
+                        <Stack gap={3}>
+                            <LocalizationProvider
+                                dateAdapter={AdapterDayjs}
+                                adapterLocale="de"
+                            >
+                                <DateTimePicker
+                                    label="Start (UTC)"
+                                    ampm={false}
+                                    sx={{ mt: 2 }}
+                                    slotProps={{
+                                        textField: { fullWidth: true },
+                                    }}
+                                    value={dayjs(
+                                        new Date(workingOverwrite.start)
+                                    )}
+                                    timezone="UTC"
+                                    onChange={(newValue) => {
+                                        workingOverwrite.start =
+                                            newValue === null
+                                                ? grantedResourceValue.start
+                                                : newValue
+                                                      .toDate()
+                                                      .toISOString();
+                                        setWorkingOverwrite(
+                                            JSON.parse(
+                                                JSON.stringify(workingOverwrite)
+                                            )
+                                        );
+                                    }}
+                                />
+                            </LocalizationProvider>
+                            <LocalizationProvider
+                                dateAdapter={AdapterDayjs}
+                                adapterLocale="de"
+                            >
+                                <DateTimePicker
+                                    label="End (UTC)"
+                                    ampm={false}
+                                    slotProps={{
+                                        textField: { fullWidth: true },
+                                    }}
+                                    value={dayjs(
+                                        new Date(workingOverwrite.end)
+                                    )}
+                                    timezone="UTC"
+                                    onChange={(newValue) => {
+                                        workingOverwrite.end =
+                                            newValue === null
+                                                ? grantedResourceValue.end
+                                                : newValue
+                                                      .toDate()
+                                                      .toISOString();
+                                        setWorkingOverwrite(
+                                            JSON.parse(
+                                                JSON.stringify(workingOverwrite)
+                                            )
+                                        );
+                                    }}
+                                />
+                            </LocalizationProvider>
+                            <FormControl fullWidth>
+                                <InputLabel>Overwrite type</InputLabel>
+                                <Select
+                                    label="Overwrite type"
+                                    value={workingOverwrite.type}
+                                    onChange={(e) => {
+                                        workingOverwrite.type = e.target
+                                            .value as
+                                            | "ADD_PARTITION"
+                                            | "REMOVE_PARTITION"
+                                            | "SET_PRIORITY"
+                                            | "SET_VALUE";
+                                        setWorkingOverwrite(
+                                            JSON.parse(
+                                                JSON.stringify(workingOverwrite)
+                                            )
+                                        );
+                                    }}
+                                >
+                                    <MenuItem value="ADD_PARTITION">
+                                        Enable partition
+                                    </MenuItem>
+                                    <MenuItem value="REMOVE_PARTITION">
+                                        Disable partition
+                                    </MenuItem>
+                                    <MenuItem value="SET_PRIORITY">
+                                        Set priority
+                                    </MenuItem>
+                                    <MenuItem value="SET_VALUE">
+                                        Change value
+                                    </MenuItem>
+                                </Select>
+                            </FormControl>
+                            {workingOverwrite.type === "SET_PRIORITY" ? (
+                                <FormControl fullWidth>
+                                    <InputLabel>Value</InputLabel>
+                                    <Select
+                                        variant="outlined"
+                                        label="Value"
+                                        value={
+                                            workingOverwrite.value === null
+                                                ? ""
+                                                : workingOverwrite.value
                                         }
-                                        onClick={() => {
-                                            grantedResourceValue.blocked
-                                                ? onResourceUnblock(
-                                                      grantedResourceValue
-                                                  )
-                                                : onResourceBlock(
-                                                      grantedResourceValue
-                                                  );
+                                        onChange={(e) => {
+                                            workingOverwrite.value = Number(
+                                                e.target.value
+                                            );
+                                            setWorkingOverwrite(
+                                                JSON.parse(
+                                                    JSON.stringify(
+                                                        workingOverwrite
+                                                    )
+                                                )
+                                            );
                                         }}
                                         fullWidth
-                                        sx={{ flexGrow: 1 }}
                                     >
-                                        {grantedResourceValue.blocked
-                                            ? "Unblock"
-                                            : "Block"}{" "}
-                                        resource
-                                    </Button>
-                                </Box>
+                                        {priorities.map(
+                                            (priority: ResourcePriority) => {
+                                                return (
+                                                    <MenuItem
+                                                        key={priority._id}
+                                                        value={priority.value}
+                                                    >
+                                                        {priority.priority_id}
+                                                    </MenuItem>
+                                                );
+                                            }
+                                        )}
+                                    </Select>
+                                </FormControl>
                             ) : (
-                                <></>
-                            )}
-                        </Box>
-                    </Collapse>
-                </TableCell>
-            </TableRow>
-            <Dialog
-                open={showOverwriteDialog}
-                onClose={() => {
-                    setShowOverwriteDialog(false);
-                }}
-                maxWidth="md"
-                fullWidth
-            >
-                <DialogTitle>
-                    {workingOverwrite.overwrite_id.length === 0
-                        ? "Add"
-                        : "Edit"}{" "}
-                    overwrite
-                </DialogTitle>
-                <DialogContent>
-                    <Stack gap={3}>
-                        <LocalizationProvider
-                            dateAdapter={AdapterDayjs}
-                            adapterLocale="de"
-                        >
-                            <DateTimePicker
-                                label="Start (UTC)"
-                                ampm={false}
-                                sx={{ mt: 2 }}
-                                slotProps={{ textField: { fullWidth: true } }}
-                                value={dayjs(new Date(workingOverwrite.start))}
-                                timezone="UTC"
-                                onChange={(newValue) => {
-                                    workingOverwrite.start =
-                                        newValue === null
-                                            ? grantedResourceValue.start
-                                            : newValue.toDate().toISOString();
-                                    setWorkingOverwrite(
-                                        JSON.parse(
-                                            JSON.stringify(workingOverwrite)
-                                        )
-                                    );
-                                }}
-                            />
-                        </LocalizationProvider>
-                        <LocalizationProvider
-                            dateAdapter={AdapterDayjs}
-                            adapterLocale="de"
-                        >
-                            <DateTimePicker
-                                label="End (UTC)"
-                                ampm={false}
-                                slotProps={{ textField: { fullWidth: true } }}
-                                value={dayjs(new Date(workingOverwrite.end))}
-                                timezone="UTC"
-                                onChange={(newValue) => {
-                                    workingOverwrite.end =
-                                        newValue === null
-                                            ? grantedResourceValue.end
-                                            : newValue.toDate().toISOString();
-                                    setWorkingOverwrite(
-                                        JSON.parse(
-                                            JSON.stringify(workingOverwrite)
-                                        )
-                                    );
-                                }}
-                            />
-                        </LocalizationProvider>
-                        <FormControl fullWidth>
-                            <InputLabel>Overwrite type</InputLabel>
-                            <Select
-                                label="Overwrite type"
-                                value={workingOverwrite.type}
-                                onChange={(e) => {
-                                    workingOverwrite.type = e.target.value as
-                                        | "ADD_PARTITION"
-                                        | "REMOVE_PARTITION"
-                                        | "SET_PRIORITY"
-                                        | "SET_VALUE";
-                                    setWorkingOverwrite(
-                                        JSON.parse(
-                                            JSON.stringify(workingOverwrite)
-                                        )
-                                    );
-                                }}
-                            >
-                                <MenuItem value="ADD_PARTITION">
-                                    Enable partition
-                                </MenuItem>
-                                <MenuItem value="REMOVE_PARTITION">
-                                    Disable partition
-                                </MenuItem>
-                                <MenuItem value="SET_PRIORITY">
-                                    Set priority
-                                </MenuItem>
-                                <MenuItem value="SET_VALUE">
-                                    Change value
-                                </MenuItem>
-                            </Select>
-                        </FormControl>
-                        {workingOverwrite.type === "SET_PRIORITY" ? (
-                            <FormControl fullWidth>
-                                <InputLabel>Value</InputLabel>
-                                <Select
+                                <TextField
                                     variant="outlined"
                                     label="Value"
+                                    slotProps={{
+                                        input: {
+                                            endAdornment:
+                                                workingOverwrite.type ===
+                                                "SET_VALUE" ? (
+                                                    <InputAdornment position="end">
+                                                        {resourceUnit}
+                                                    </InputAdornment>
+                                                ) : undefined,
+                                        },
+                                    }}
                                     value={
                                         workingOverwrite.value === null
                                             ? ""
-                                            : workingOverwrite.value
+                                            : workingOverwrite.type ===
+                                                    "SET_VALUE" &&
+                                                isValueNumeric(
+                                                    workingOverwrite.value
+                                                ) &&
+                                                resource !== undefined
+                                              ? scaledValueToDecimalString(
+                                                    Number(
+                                                        workingOverwrite.value
+                                                    ),
+                                                    resource.display_unit_factor
+                                                ) +
+                                                (overwriteDecimalHelperOn
+                                                    ? "."
+                                                    : "")
+                                              : workingOverwrite.value
                                     }
                                     onChange={(e) => {
-                                        workingOverwrite.value = Number(
-                                            e.target.value
-                                        );
+                                        workingOverwrite.value =
+                                            e.currentTarget.value.replaceAll(
+                                                ",",
+                                                "."
+                                            );
+                                        if (
+                                            workingOverwrite.type ===
+                                                "SET_VALUE" &&
+                                            isValueNumeric(
+                                                workingOverwrite.value
+                                            )
+                                        ) {
+                                            workingOverwrite.value =
+                                                scaledDecimalInputToNumber(
+                                                    String(
+                                                        workingOverwrite.value
+                                                    ),
+                                                    resource !== undefined
+                                                        ? resource.display_unit_factor
+                                                        : 1
+                                                );
+                                            setOverwriteDecimalHelperOn(
+                                                e.currentTarget.value.slice(
+                                                    -1
+                                                ) === "." ||
+                                                    e.currentTarget.value.slice(
+                                                        -1
+                                                    ) === ","
+                                            );
+                                        }
                                         setWorkingOverwrite(
                                             JSON.parse(
                                                 JSON.stringify(workingOverwrite)
@@ -1019,79 +1207,20 @@ export default function ComputeProjectResourceRow({
                                         );
                                     }}
                                     fullWidth
-                                >
-                                    {priorities.map(
-                                        (priority: ResourcePriority) => {
-                                            return (
-                                                <MenuItem
-                                                    key={priority._id}
-                                                    value={priority.value}
-                                                >
-                                                    {priority.priority_id}
-                                                </MenuItem>
-                                            );
-                                        }
-                                    )}
-                                </Select>
-                            </FormControl>
-                        ) : (
+                                />
+                            )}
+
                             <TextField
                                 variant="outlined"
-                                label="Value"
-                                slotProps={{
-                                    input: {
-                                        endAdornment:
-                                            workingOverwrite.type ===
-                                            "SET_VALUE" ? (
-                                                <InputAdornment position="end">
-                                                    {resourceUnit}
-                                                </InputAdornment>
-                                            ) : undefined,
-                                    },
-                                }}
+                                label="Comment"
                                 value={
-                                    workingOverwrite.value === null
+                                    workingOverwrite.comment === null
                                         ? ""
-                                        : workingOverwrite.type ===
-                                                "SET_VALUE" &&
-                                            isValueNumeric(
-                                                workingOverwrite.value
-                                            ) &&
-                                            resource !== undefined
-                                          ? scaledValueToDecimalString(
-                                                Number(workingOverwrite.value),
-                                                resource.display_unit_factor
-                                            ) +
-                                            (overwriteDecimalHelperOn
-                                                ? "."
-                                                : "")
-                                          : workingOverwrite.value
+                                        : workingOverwrite.comment
                                 }
                                 onChange={(e) => {
-                                    workingOverwrite.value =
-                                        e.currentTarget.value.replaceAll(
-                                            ",",
-                                            "."
-                                        );
-                                    if (
-                                        workingOverwrite.type === "SET_VALUE" &&
-                                        isValueNumeric(workingOverwrite.value)
-                                    ) {
-                                        workingOverwrite.value =
-                                            scaledDecimalInputToNumber(
-                                                String(workingOverwrite.value),
-                                                resource !== undefined
-                                                    ? resource.display_unit_factor
-                                                    : 1
-                                            );
-                                        setOverwriteDecimalHelperOn(
-                                            e.currentTarget.value.slice(-1) ===
-                                                "." ||
-                                                e.currentTarget.value.slice(
-                                                    -1
-                                                ) === ","
-                                        );
-                                    }
+                                    workingOverwrite.comment =
+                                        e.currentTarget.value;
                                     setWorkingOverwrite(
                                         JSON.parse(
                                             JSON.stringify(workingOverwrite)
@@ -1100,56 +1229,42 @@ export default function ComputeProjectResourceRow({
                                 }}
                                 fullWidth
                             />
-                        )}
-
-                        <TextField
-                            variant="outlined"
-                            label="Comment"
-                            value={
-                                workingOverwrite.comment === null
-                                    ? ""
-                                    : workingOverwrite.comment
-                            }
-                            onChange={(e) => {
-                                workingOverwrite.comment =
-                                    e.currentTarget.value;
-                                setWorkingOverwrite(
-                                    JSON.parse(JSON.stringify(workingOverwrite))
-                                );
+                        </Stack>
+                    </DialogContent>
+                    <DialogActions>
+                        <Button
+                            onClick={() => {
+                                setShowOverwriteDialog(false);
                             }}
-                            fullWidth
-                        />
-                    </Stack>
-                </DialogContent>
-                <DialogActions>
-                    <Button
-                        onClick={() => {
-                            setShowOverwriteDialog(false);
-                        }}
-                    >
-                        Cancel
-                    </Button>
-                    <Button
-                        variant="contained"
-                        onClick={() => {
-                            setShowOverwriteDialog(false);
-                            if (workingOverwrite.overwrite_id.length === 0) {
-                                onResourceOverwriteAdd(
-                                    grantedResourceValue,
-                                    workingOverwrite
-                                );
-                            } else {
-                                onResourceOverwriteEdit(
-                                    grantedResourceValue,
-                                    workingOverwrite
-                                );
-                            }
-                        }}
-                    >
-                        Submit
-                    </Button>
-                </DialogActions>
-            </Dialog>
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            variant="contained"
+                            onClick={() => {
+                                setShowOverwriteDialog(false);
+                                if (
+                                    workingOverwrite.overwrite_id.length === 0
+                                ) {
+                                    onResourceOverwriteAdd(
+                                        grantedResourceValue,
+                                        workingOverwrite
+                                    );
+                                } else {
+                                    onResourceOverwriteEdit(
+                                        grantedResourceValue,
+                                        workingOverwrite
+                                    );
+                                }
+                            }}
+                        >
+                            Submit
+                        </Button>
+                    </DialogActions>
+                </Dialog>
+            ) : (
+                ""
+            )}
         </>
     );
 }

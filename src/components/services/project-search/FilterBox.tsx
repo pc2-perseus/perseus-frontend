@@ -3,6 +3,7 @@ import React from "react";
 
 // MUI imports
 import {
+    Alert,
     Box,
     Button,
     CircularProgress,
@@ -26,6 +27,12 @@ export default function FilterBox({
     onTransitionEnd,
     isSmallScreen,
     disabled,
+    canSaveSearch,
+    onSaveSearch,
+    canUpdatePreset,
+    hasActivePreset,
+    hasUnappliedFilterChanges,
+    onUpdatePreset,
 }: {
     open: boolean;
     filters: {
@@ -38,6 +45,12 @@ export default function FilterBox({
     onTransitionEnd: () => void;
     isSmallScreen: boolean;
     disabled: boolean;
+    canSaveSearch: boolean;
+    onSaveSearch: () => void;
+    canUpdatePreset: boolean;
+    hasActivePreset: boolean;
+    hasUnappliedFilterChanges: boolean;
+    onUpdatePreset: () => void;
 }): React.ReactElement {
     const [searchFilters, setSearchFilters] = React.useState<SearchFilter[]>(
         []
@@ -45,6 +58,9 @@ export default function FilterBox({
     const [executeReset, setExecuteReset] = React.useState<boolean>(false);
 
     const theme: Theme = useTheme();
+    const disabledPresetActionTooltip = hasUnappliedFilterChanges
+        ? "Apply your filter changes first"
+        : "Please add a search or filter";
 
     function reset() {
         setFilters({});
@@ -117,19 +133,19 @@ export default function FilterBox({
                                                       )[]
                                                     | undefined
                                             ) => {
+                                                const updatedFilters = {
+                                                    ...filters,
+                                                };
                                                 if (values === undefined) {
-                                                    delete filters[
+                                                    delete updatedFilters[
                                                         filter.filter_id
                                                     ];
                                                 } else {
-                                                    filters[filter.filter_id] =
-                                                        values;
+                                                    updatedFilters[
+                                                        filter.filter_id
+                                                    ] = values;
                                                 }
-                                                setFilters(
-                                                    JSON.parse(
-                                                        JSON.stringify(filters)
-                                                    )
-                                                );
+                                                setFilters(updatedFilters);
                                             }}
                                             executeReset={executeReset}
                                         />
@@ -137,6 +153,19 @@ export default function FilterBox({
                                 );
                             })}
                         </Grid>
+                        {hasUnappliedFilterChanges ? (
+                            <Alert
+                                severity="info"
+                                variant="outlined"
+                                sx={{ mt: 1.5 }}
+                            >
+                                <strong>Apply your changes first.</strong> Apply
+                                your filter changes before{" "}
+                                {hasActivePreset
+                                    ? "saving or updating this preset."
+                                    : "saving this search."}
+                            </Alert>
+                        ) : null}
                         <Box
                             sx={{
                                 mt: 1.5,
@@ -146,6 +175,50 @@ export default function FilterBox({
                                 justifyContent: "flex-end",
                             }}
                         >
+                            {hasActivePreset ? (
+                                <Tooltip
+                                    title={disabledPresetActionTooltip}
+                                    placement="top"
+                                    disableHoverListener={
+                                        canSaveSearch &&
+                                        !hasUnappliedFilterChanges
+                                    }
+                                >
+                                    <span>
+                                        <Button
+                                            onClick={onUpdatePreset}
+                                            size="small"
+                                            disabled={
+                                                !canUpdatePreset ||
+                                                !canSaveSearch ||
+                                                hasUnappliedFilterChanges
+                                            }
+                                        >
+                                            Update preset
+                                        </Button>
+                                    </span>
+                                </Tooltip>
+                            ) : null}
+                            <Tooltip
+                                title={disabledPresetActionTooltip}
+                                placement="top"
+                                disableHoverListener={
+                                    canSaveSearch && !hasUnappliedFilterChanges
+                                }
+                            >
+                                <span>
+                                    <Button
+                                        onClick={onSaveSearch}
+                                        size="small"
+                                        disabled={
+                                            !canSaveSearch ||
+                                            hasUnappliedFilterChanges
+                                        }
+                                    >
+                                        Save this search
+                                    </Button>
+                                </span>
+                            </Tooltip>
                             <Button onClick={reset} size="small">
                                 Reset
                             </Button>

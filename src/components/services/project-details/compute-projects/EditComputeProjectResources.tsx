@@ -19,6 +19,8 @@ import {
     scaledDecimalInputToNumber,
     scaledValueToDecimalString,
 } from "../../../../utils/decimalUnits.ts";
+import resourceMatch from "../../../../utils/resourceMatch.ts";
+import clusterMatch from "../../../../utils/clusterMatch.ts";
 
 export default function EditComputeProjectResources({
     computeProjectId,
@@ -47,10 +49,10 @@ export default function EditComputeProjectResources({
         rv1: ResourceValue,
         rv2: ResourceValue
     ): number {
-        const r1: Resource | undefined = resourceMatch(rv1);
-        const r2: Resource | undefined = resourceMatch(rv2);
-        const c1: Cluster | undefined = clusterMatch(rv1);
-        const c2: Cluster | undefined = clusterMatch(rv2);
+        const r1: Resource | undefined = resourceMatch(rv1, resources);
+        const r2: Resource | undefined = resourceMatch(rv2, resources);
+        const c1: Cluster | undefined = clusterMatch(rv1, resources, clusters);
+        const c2: Cluster | undefined = clusterMatch(rv2, resources, clusters);
         if (c1 === undefined && c2 !== undefined) {
             return -1;
         } else if (c1 !== undefined && c2 === undefined) {
@@ -70,28 +72,6 @@ export default function EditComputeProjectResources({
                 return r1.name.localeCompare(r2.name);
             }
             return rv1.resource_id.localeCompare(rv2.resource_id);
-        }
-    }
-
-    function clusterMatch(resourceValue: ResourceValue): Cluster | undefined {
-        try {
-            const r = resourceMatch(resourceValue);
-            if (r === undefined) {
-                return undefined;
-            }
-            return clusters.filter((c) => c.id === r.cluster_id)[0];
-        } catch {
-            return undefined;
-        }
-    }
-
-    function resourceMatch(resourceValue: ResourceValue): Resource | undefined {
-        try {
-            return resources.filter(
-                (r) => r.id === resourceValue.resource_id
-            )[0];
-        } catch {
-            return undefined;
         }
     }
 
@@ -283,7 +263,7 @@ export default function EditComputeProjectResources({
                                               : 0;
 
                                     const resource: Resource | undefined =
-                                        resourceMatch(resourceValue);
+                                        resourceMatch(resourceValue, resources);
 
                                     const resourceName: string =
                                         resource !== undefined
@@ -359,7 +339,9 @@ export default function EditComputeProjectResources({
                                                     disabled
                                                     defaultValue={
                                                         clusterMatch(
-                                                            resourceValue
+                                                            resourceValue,
+                                                            resources,
+                                                            clusters
                                                         )?.name
                                                     }
                                                     size="small"

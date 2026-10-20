@@ -33,17 +33,28 @@ import Limit from "../../../interfaces/Limit.ts";
 import formatNumber from "../../../utils/formatNumber.ts";
 import EditResources from "./EditResources.tsx";
 import checkServicePermission from "../../../api/checkServicePermission.ts";
+import {
+    buildResourceTree,
+    descendantIds,
+    flattenResourceTreeNodes,
+    ResourceTreeNode,
+} from "../../../utils/resourceTree.ts";
+import resourceMatch from "../../../utils/resourceMatch.ts";
+import clusterMatch from "../../../utils/clusterMatch.ts";
+import limitMatch from "../../../utils/limitMatch.ts";
 
 function ResourceRow({
     resource,
     cluster,
     requestedResourceValue,
     grantedResourceValue,
+    depth,
 }: {
     resource: Resource | undefined;
     cluster: Cluster | undefined;
     requestedResourceValue: ResourceValue | undefined;
     grantedResourceValue: ResourceValue | undefined;
+    depth: number;
 }): React.ReactElement {
     let resourceName: string = "";
     if (resource !== undefined) {
@@ -83,7 +94,7 @@ function ResourceRow({
                 },
             }}
         >
-            <TableCell>{resourceName}</TableCell>
+            <TableCell sx={{ pl: 2 + depth * 3 }}>{resourceName}</TableCell>
             <TableCell>
                 {cluster !== undefined ? cluster.name : <i>unknown</i>}
             </TableCell>
@@ -184,72 +195,14 @@ function PhaseRow({
 
     const theme: Theme = useTheme();
 
-    function resourceMatch(resourceValue: ResourceValue): Resource | undefined {
-        try {
-            return resources.filter(
-                (r) => r.id === resourceValue.resource_id
-            )[0];
-        } catch {
-            return undefined;
-        }
-    }
-
-    function clusterMatch(resourceValue: ResourceValue): Cluster | undefined {
-        try {
-            const r = resourceMatch(resourceValue);
-            if (r === undefined) {
-                return undefined;
-            }
-            return clusters.filter((c) => c.id === r.cluster_id)[0];
-        } catch {
-            return undefined;
-        }
-    }
-
-    function limitMatch(limitValue: LimitValue): Limit | undefined {
-        try {
-            return limits.filter((l) => l.id === limitValue.limit_id)[0];
-        } catch {
-            return undefined;
-        }
-    }
-
-    resources.sort((r1: Resource, r2: Resource): number => {
-        let c1: Cluster | undefined = undefined;
-        let c2: Cluster | undefined = undefined;
-
-        try {
-            c1 = clusters.filter((c) => c.id === r1.cluster_id)[0];
-        } catch {
-            /* empty */
-        }
-        try {
-            c2 = clusters.filter((c) => c.id === r2.cluster_id)[0];
-        } catch {
-            /* empty */
-        }
-
-        if (c1 === undefined && c2 !== undefined) {
-            return -1;
-        } else if (c1 !== undefined && c2 === undefined) {
-            return 1;
-        } else {
-            if (c1 !== undefined && c2 !== undefined) {
-                const comp: number = c1.name.localeCompare(c2.name);
-                if (comp !== 0) {
-                    return comp;
-                }
-            }
-            return r1.name.localeCompare(r2.name);
-        }
-    });
-
     limits.sort((l1: Limit, l2: Limit) => l1.name.localeCompare(l2.name));
 
-    const resourceRowData: {
-        requested: ResourceValue;
-        granted: ResourceValue;
-    }[] = [];
+    const resourceValueData: {
+        [resourceId: string]: {
+            requested: ResourceValue;
+            granted: ResourceValue;
+        };
+    } = {};
 
     const limitRowData: {
         requested: LimitValue;
@@ -298,12 +251,55 @@ function PhaseRow({
                 granted.value += rv.value;
             });
 
-        if (requested.value !== 0 || granted.value !== 0) {
-            resourceRowData.push({
-                requested: requested,
-                granted: granted,
-            });
-        }
+        resourceValueData[resource.id] = {
+            requested: requested,
+            granted: granted,
+        };
+    });
+
+    // group children below their parents, parents contain the combined
+    // values of themselves and all their children
+    const resourceRowData: {
+        requested: ResourceValue;
+        granted: ResourceValue;
+        depth: number;
+    }[] = flattenResourceTreeNodes(
+        buildResourceTree(
+            Object.keys(resourceValueData).filter(
+                (resourceId: string) =>
+                    resourceValueData[resourceId].requested.value !== 0 ||
+                    resourceValueData[resourceId].granted.value !== 0
+            ),
+            resources,
+            clusters
+        )
+    ).map(({ node, depth }: { node: ResourceTreeNode; depth: number }) => {
+        const ids: string[] = descendantIds(node);
+        const sum = (key: "requested" | "granted"): number =>
+            _.sumBy(
+                ids,
+                (id: string) => resourceValueData[id]?.[key].value ?? 0
+            );
+        // ResourceRow only reads resource_id and value of these
+        const base: ResourceValue = {
+            _id: null,
+            files: {},
+            file_tags: {},
+            resource_id: node.resourceId,
+            value: 0,
+            start: "",
+            end: "",
+            compute_project_id: null,
+            partitions: [],
+            blocked: false,
+            priority: 0,
+            overwrites: [],
+        };
+        return {
+            requested: { ...base, value: sum("requested") },
+            granted: { ...base, value: sum("granted") },
+            depth: depth,
+        };
     });
 
     limits.forEach((limit: Limit) => {
@@ -424,16 +420,20 @@ function PhaseRow({
                                             item: {
                                                 requested: ResourceValue;
                                                 granted: ResourceValue;
+                                                depth: number;
                                             },
                                             index2: number
                                         ) => {
                                             return (
                                                 <ResourceRow
                                                     resource={resourceMatch(
-                                                        item.requested
+                                                        item.requested,
+                                                        resources
                                                     )}
                                                     cluster={clusterMatch(
-                                                        item.requested
+                                                        item.requested,
+                                                        resources,
+                                                        clusters
                                                     )}
                                                     requestedResourceValue={
                                                         item.requested
@@ -441,6 +441,7 @@ function PhaseRow({
                                                     grantedResourceValue={
                                                         item.granted
                                                     }
+                                                    depth={item.depth}
                                                     key={index2}
                                                 />
                                             );
@@ -465,7 +466,8 @@ function PhaseRow({
                                             return (
                                                 <LimitRow
                                                     limit={limitMatch(
-                                                        item.requested
+                                                        item.requested,
+                                                        limits
                                                     )}
                                                     requestedLimitValue={
                                                         item.requested
