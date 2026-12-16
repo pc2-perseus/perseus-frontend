@@ -1,5 +1,5 @@
 import React from "react";
-import SystemStatusConfirmDialog from "../system-status/SystemStatusConfirmDialog.tsx";
+import ConfirmDialog from "../../ConfirmDialog.tsx";
 
 interface ServiceCatalogRequestRejectDialogProps {
     open: boolean;
@@ -13,7 +13,7 @@ export default function ServiceCatalogRequestRejectDialog({
     onConfirm,
 }: ServiceCatalogRequestRejectDialogProps): React.ReactElement {
     return (
-        <SystemStatusConfirmDialog
+        <ConfirmDialog
             open={open}
             title="Reject request"
             description="Are you sure you want to reject this service catalog request?"

@@ -45,9 +45,16 @@ const Dashboard = React.forwardRef<DashboardHandle, ReusableDashboardProps>(
         const serviceCatalogAccess = navigationItems.some(
             (item) => item.id === "ServiceCatalog"
         );
+        const accountRequestsAccess = navigationItems.some(
+            (item) => item.id === "AccountRequests"
+        );
 
         const dashboardChildren =
-            children ?? getDashboardWidgets({ serviceCatalogAccess });
+            children ??
+            getDashboardWidgets({
+                serviceCatalogAccess,
+                accountRequestsAccess,
+            });
 
         return (
             <DashboardCore

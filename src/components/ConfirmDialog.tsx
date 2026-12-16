@@ -1,5 +1,6 @@
 import React from "react";
 import {
+    Alert,
     Button,
     Dialog,
     DialogActions,
@@ -8,7 +9,7 @@ import {
     DialogTitle,
 } from "@mui/material";
 
-export default function SystemStatusConfirmDialog({
+export default function ConfirmDialog({
     open,
     title,
     description,
@@ -18,6 +19,10 @@ export default function SystemStatusConfirmDialog({
     closeDisabled = false,
     confirmDisabled = false,
     confirming = false,
+    actionColor = "error",
+    error = "",
+    cancelLabel = "Cancel",
+    maxWidth = "sm",
 }: {
     open: boolean;
     title: string;
@@ -28,25 +33,34 @@ export default function SystemStatusConfirmDialog({
     closeDisabled?: boolean;
     confirmDisabled?: boolean;
     confirming?: boolean;
+    actionColor?: "primary" | "error";
+    error?: string;
+    cancelLabel?: string;
+    maxWidth?: "xs" | "sm" | "md" | "lg" | "xl" | false;
 }): React.ReactElement {
     return (
         <Dialog
             open={open}
             onClose={closeDisabled ? undefined : onClose}
-            maxWidth="sm"
+            maxWidth={maxWidth}
             fullWidth
         >
             <DialogTitle>{title}</DialogTitle>
             <DialogContent>
                 <DialogContentText>{description}</DialogContentText>
+                {error.length > 0 ? (
+                    <Alert severity="error" sx={{ mt: 2 }}>
+                        {error}
+                    </Alert>
+                ) : null}
             </DialogContent>
             <DialogActions>
                 <Button onClick={onClose} disabled={closeDisabled}>
-                    Cancel
+                    {cancelLabel}
                 </Button>
                 <Button
                     variant="contained"
-                    color="error"
+                    color={actionColor}
                     onClick={onConfirm}
                     disabled={confirmDisabled}
                     loading={confirming}

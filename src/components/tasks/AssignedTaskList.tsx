@@ -64,16 +64,12 @@ export default function AssignedTaskList({
     return (
         <List
             sx={
-                shouldScroll
-                    ? { maxHeight: 300, overflowY: "auto" }
-                    : undefined
+                shouldScroll ? { maxHeight: 300, overflowY: "auto" } : undefined
             }
         >
             {error.length > 0 ? <Alert severity="error">{error}</Alert> : null}
             {error.length === 0 && tasks.length === 0 ? (
-                <Typography
-                    sx={{ fontStyle: "italic", textAlign: "center" }}
-                >
+                <Typography sx={{ fontStyle: "italic", textAlign: "center" }}>
                     no assigned tasks
                 </Typography>
             ) : null}

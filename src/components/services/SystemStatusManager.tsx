@@ -18,7 +18,7 @@ import SystemStatusEntriesTable from "./system-status/SystemStatusEntriesTable.t
 import SystemStatusServiceSection from "./system-status/SystemStatusServiceSection.tsx";
 import SystemStatusEntryDialog from "./system-status/SystemStatusEntryDialog.tsx";
 import SystemStatusServiceDialog from "./system-status/SystemStatusServiceDialog.tsx";
-import SystemStatusConfirmDialog from "./system-status/SystemStatusConfirmDialog.tsx";
+import ConfirmDialog from "../ConfirmDialog.tsx";
 import {
     createEmptySystemStatusEntry,
     createEmptySystemStatusService,
@@ -382,7 +382,7 @@ export default function SystemStatusManager(): React.ReactElement {
                           }
                 }
             />
-            <SystemStatusConfirmDialog
+            <ConfirmDialog
                 open={pendingConfirmation !== null}
                 title={
                     pendingConfirmation?.type === "delete-entry"

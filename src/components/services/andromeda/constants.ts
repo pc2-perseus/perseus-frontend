@@ -8,7 +8,8 @@ export const MODULE_NAMES: string[] = [
     "my-projects",
     "navbar",
     "profile",
+    "project-overview",
     "status-bar",
     "system-status",
-    "support",
+    "support-tickets",
 ];

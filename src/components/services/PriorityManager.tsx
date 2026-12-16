@@ -1,3 +1,4 @@
+import ConfirmDialog from "../ConfirmDialog.tsx";
 // React imports
 import React from "react";
 
@@ -348,35 +349,15 @@ export default function PriorityManager(): React.ReactElement {
                     </Button>
                 </DialogActions>
             </Dialog>
-            <Dialog
+            <ConfirmDialog
                 open={removePriority !== null}
-                onClose={() => {
-                    setRemovePriority(null);
-                }}
+                title={`Delete priority ${removePriority?.priority_id ?? ""} (${removePriority?.value ?? ""})`}
+                description="Are you sure you want to delete this priority?"
+                actionLabel="Delete"
                 maxWidth="md"
-                fullWidth
-            >
-                <DialogTitle>
-                    Delete priority {removePriority?.priority_id} (
-                    {removePriority?.value})
-                </DialogTitle>
-                <DialogContent>
-                    Are you sure you want to delete this priority?
-                </DialogContent>
-                <DialogActions>
-                    <Button
-                        variant="contained"
-                        onClick={() => {
-                            setRemovePriority(null);
-                        }}
-                    >
-                        Cancel
-                    </Button>
-                    <Button variant="contained" color="error" onClick={remove}>
-                        Delete
-                    </Button>
-                </DialogActions>
-            </Dialog>
+                onClose={() => setRemovePriority(null)}
+                onConfirm={remove}
+            />
         </Box>
     );
 }

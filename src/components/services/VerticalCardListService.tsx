@@ -1,3 +1,4 @@
+import ConfirmDialog from "../ConfirmDialog.tsx";
 // React imports
 import React from "react";
 
@@ -6,7 +7,6 @@ import {
     Box,
     Button,
     Dialog,
-    DialogActions,
     DialogContent,
     DialogTitle,
     Grid,
@@ -503,39 +503,17 @@ export default function VerticalCardListService({
                     <DynamicForm form={currentEntityForm} />
                 </DialogContent>
             </Dialog>
-            <Dialog
+            <ConfirmDialog
                 open={showDeleteModal}
+                title={`Delete ${currentEntity?.name ?? ""}`}
+                description={`Are you sure to delete ${currentEntity?.name ?? ""}?`}
+                actionLabel="Delete"
                 onClose={() => {
                     setShowDeleteModal(false);
-                    window.setTimeout(() => {
-                        setCurrentEntity(null);
-                    }, 30);
+                    window.setTimeout(() => setCurrentEntity(null), 30);
                 }}
-            >
-                <DialogTitle>Delete {currentEntity?.name}</DialogTitle>
-                <DialogContent>
-                    Are you sure to delete {currentEntity?.name}?
-                </DialogContent>
-                <DialogActions>
-                    <Button
-                        onClick={() => {
-                            setShowDeleteModal(false);
-                            window.setTimeout(() => {
-                                setCurrentEntity(null);
-                            }, 30);
-                        }}
-                    >
-                        Cancel
-                    </Button>
-                    <Button
-                        color="error"
-                        variant="contained"
-                        onClick={deleteEntity}
-                    >
-                        Delete
-                    </Button>
-                </DialogActions>
-            </Dialog>
+                onConfirm={deleteEntity}
+            />
         </Box>
     );
 }

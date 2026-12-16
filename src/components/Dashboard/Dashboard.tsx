@@ -571,7 +571,7 @@ const Dashboard = React.forwardRef<DashboardHandle, DashboardProps>(
                                 <Typography sx={{ mt: 3 }}>
                                     Please{" "}
                                     <a
-                                        href="/auth/login?next=dashboard"
+                                        href={import.meta.env.BASE_URL}
                                         style={{
                                             textDecoration: "none",
                                             color: theme.palette.primary.main,

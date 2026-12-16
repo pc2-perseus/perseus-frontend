@@ -1,5 +1,13 @@
 import React from "react";
-import { Box, Button, Grid, Paper, Theme, useMediaQuery, useTheme } from "@mui/material";
+import {
+    Box,
+    Button,
+    Grid,
+    Paper,
+    Theme,
+    useMediaQuery,
+    useTheme,
+} from "@mui/material";
 
 import AuthContext from "../../contexts/AuthContext.ts";
 import ConfigContext from "../../contexts/ConfigContext.ts";
@@ -32,8 +40,7 @@ export default function TaskCard({
         React.useContext(ConfigContext);
     const theme: Theme = useTheme();
     const isSmallScreen = useMediaQuery(theme.breakpoints.down("sm"));
-    const isCurrentUserAssignee =
-        task.assignee === authContextData?.username;
+    const isCurrentUserAssignee = task.assignee === authContextData?.username;
 
     return (
         <Paper
@@ -47,13 +54,18 @@ export default function TaskCard({
         >
             <Box
                 sx={{
-                    writingMode: isSmallScreen ? "horizontal-tb" : "vertical-lr",
+                    writingMode: isSmallScreen
+                        ? "horizontal-tb"
+                        : "vertical-lr",
                     transform: isSmallScreen ? "none" : "scale(-1, -1)",
                     textAlign: "center",
                     fontSize: isSmallScreen ? "0.8rem" : "19px",
                     px: 1,
                     py: isSmallScreen ? 0.5 : 1,
-                    background: projectTypeColor(task.project_type, frontendConfig),
+                    background: projectTypeColor(
+                        task.project_type,
+                        frontendConfig
+                    ),
                     borderTopRightRadius: isSmallScreen ? 0 : "4px",
                     borderBottomRightRadius: isSmallScreen ? 0 : "4px",
                 }}

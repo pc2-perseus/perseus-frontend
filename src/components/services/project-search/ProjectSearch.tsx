@@ -190,7 +190,7 @@ export default function ProjectSearch({
 
     React.useEffect(() => {
         setSavedPresets(getProjectSearchPresets());
-        
+
         let decodedHash = location.hash.replace(/^#/, "");
         try {
             decodedHash = decodeURIComponent(decodedHash);

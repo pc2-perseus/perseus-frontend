@@ -12,6 +12,7 @@ import {
     TableHead,
     TableRow,
     Theme,
+    Tooltip,
     Typography,
     useTheme,
 } from "@mui/material";
@@ -19,6 +20,7 @@ import {
 // Icon imports
 import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
 import KeyboardArrowUpIcon from "@mui/icons-material/KeyboardArrowUp";
+import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 
 // Custom imports
 import ResourceValue from "../../../../interfaces/ResourceValue.ts";
@@ -33,6 +35,7 @@ import LimitValueOverwrite from "../../../../interfaces/LimitValueOverwrite.ts";
 import ResourcePriority from "../../../../interfaces/ResourcePriority.ts";
 import {
     buildResourceTree,
+    isDescendantOfAnyResource,
     ResourceTreeNode,
 } from "../../../../utils/resourceTree.ts";
 import limitMatch from "../../../../utils/limitMatch.ts";
@@ -93,10 +96,24 @@ export default function ComputeProjectPhaseRow({
 
     const theme: Theme = useTheme();
 
-    // children are grouped below their parents, parents without own granted
-    // value are still shown
+    const grantedResourceIds: string[] = grantedResources.map(
+        (rv: ResourceValue) => rv.resource_id
+    );
+    const usedDescendantResourceIds: string[] = (usedResources ?? [])
+        .filter(
+            (entry) =>
+                (entry.value !== 0 || entry.max !== 0) &&
+                isDescendantOfAnyResource(
+                    entry.resourceId,
+                    grantedResourceIds,
+                    resources
+                )
+        )
+        .map((entry) => entry.resourceId);
+
+    // Include granted resources and phase-used descendants of those grants.
     const resourceTree: ResourceTreeNode[] = buildResourceTree(
-        grantedResources.map((rv: ResourceValue) => rv.resource_id),
+        [...new Set([...grantedResourceIds, ...usedDescendantResourceIds])],
         resources,
         clusters
     );
@@ -180,7 +197,22 @@ export default function ComputeProjectPhaseRow({
                                         <TableCell>Cluster</TableCell>
                                         <TableCell>Priority</TableCell>
                                         <TableCell>Granted</TableCell>
-                                        <TableCell>Used</TableCell>
+                                        <TableCell>
+                                            <span>
+                                                Used (resource + descendants)
+                                                <Tooltip title="Each row includes usage from that resource and all its descendants, including its own usage. Parent and child rows overlap, so don't add their totals together.">
+                                                    <InfoOutlinedIcon
+                                                        fontSize="small"
+                                                        sx={{
+                                                            ml: 0.5,
+                                                            fontSize: "16px",
+                                                            verticalAlign:
+                                                                "middle",
+                                                        }}
+                                                    />
+                                                </Tooltip>
+                                            </span>
+                                        </TableCell>
                                         <TableCell />
                                     </TableRow>
                                 </TableHead>

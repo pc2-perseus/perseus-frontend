@@ -1,3 +1,4 @@
+import ConfirmDialog from "../ConfirmDialog.tsx";
 // React imports
 import React from "react";
 
@@ -5,11 +6,6 @@ import React from "react";
 import {
     Button,
     Card,
-    Dialog,
-    DialogActions,
-    DialogContent,
-    DialogContentText,
-    DialogTitle,
     Table,
     TableBody,
     TableCell,
@@ -134,43 +130,21 @@ export default function DataDeletionManager(): React.ReactElement {
                     </Table>
                 </TableContainer>
             </Card>
-            <Dialog
+            <ConfirmDialog
                 open={dialogOpen}
+                title="Please confirm"
+                description="Are you sure to keep this data? This action may result in breaches of data protection."
+                actionLabel="Keep data"
                 onClose={() => {
                     setDialogOpen(false);
                     setDeletionEntry(null);
                 }}
-            >
-                <DialogTitle>Please confirm</DialogTitle>
-                <DialogContent>
-                    <DialogContentText>
-                        Are you sure to keep this data? This action may result
-                        in breaches of data protection.
-                    </DialogContentText>
-                    <DialogActions>
-                        <Button
-                            variant="contained"
-                            onClick={() => {
-                                setDialogOpen(false);
-                                setDeletionEntry(null);
-                            }}
-                        >
-                            Cancel
-                        </Button>
-                        <Button
-                            variant="contained"
-                            color="error"
-                            onClick={() => {
-                                deleteEntry(deletionEntry);
-                                setDialogOpen(false);
-                                setDeletionEntry(null);
-                            }}
-                        >
-                            Keep data
-                        </Button>
-                    </DialogActions>
-                </DialogContent>
-            </Dialog>
+                onConfirm={() => {
+                    deleteEntry(deletionEntry);
+                    setDialogOpen(false);
+                    setDeletionEntry(null);
+                }}
+            />
         </>
     );
 }

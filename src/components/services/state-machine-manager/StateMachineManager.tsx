@@ -1,3 +1,4 @@
+import ConfirmDialog from "../../ConfirmDialog.tsx";
 // React imports
 import React from "react";
 
@@ -256,32 +257,15 @@ export default function StateMachineManager(): React.ReactElement {
                     </Button>
                 </DialogActions>
             </Dialog>
-            <Dialog
+            <ConfirmDialog
                 open={removeStateMachine !== null}
-                onClose={() => {
-                    setRemoveStateMachine(null);
-                }}
+                title="Delete state machine"
+                description={`Are you sure you want to delete the state machine ${removeStateMachine?.state_machine_id ?? ""}?`}
+                actionLabel="Delete"
                 maxWidth="md"
-                fullWidth
-            >
-                <DialogTitle>Delete state machine</DialogTitle>
-                <DialogContent>
-                    Are you sure you want to delete the state machine{" "}
-                    {removeStateMachine?.state_machine_id}?
-                </DialogContent>
-                <DialogActions>
-                    <Button
-                        onClick={() => {
-                            setRemoveStateMachine(null);
-                        }}
-                    >
-                        Cancel
-                    </Button>
-                    <Button variant="contained" color="error" onClick={remove}>
-                        Delete
-                    </Button>
-                </DialogActions>
-            </Dialog>
+                onClose={() => setRemoveStateMachine(null)}
+                onConfirm={remove}
+            />
             <StateMachineEditor
                 open={editChart !== null}
                 states={states}

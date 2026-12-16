@@ -1,5 +1,5 @@
 import React from "react";
-import SystemStatusConfirmDialog from "../system-status/SystemStatusConfirmDialog.tsx";
+import ConfirmDialog from "../../ConfirmDialog.tsx";
 
 interface ServiceCatalogItemDeleteDialogProps {
     open: boolean;
@@ -15,7 +15,7 @@ export default function ServiceCatalogItemDeleteDialog({
     onConfirm,
 }: ServiceCatalogItemDeleteDialogProps): React.ReactElement {
     return (
-        <SystemStatusConfirmDialog
+        <ConfirmDialog
             open={open}
             title="Delete service"
             description="Are you sure to delete this service? All projects which are currently allowed to use this service will not be able to use it afterwards. This action cannot be undone."

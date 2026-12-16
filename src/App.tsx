@@ -24,7 +24,7 @@ import DrawerNavigation, {
     NavigationItem,
 } from "./components/DrawerNavigation.tsx";
 import getMenuItems from "./api/getMenuItems.ts";
-import { BrowserRouter, useNavigate } from "react-router-dom";
+import { BrowserRouter } from "react-router-dom";
 import PageRouter from "./PageRouter.tsx";
 import isDarkModeActive, { setDarkMode } from "./utils/isDarkModeActive.ts";
 import isDrawerCollapsed, {
@@ -36,24 +36,10 @@ import LoadingBar from "./components/LoadingBar.tsx";
 import FrontendConfiguration from "./interfaces/FrontendConfiguration.ts";
 import getFrontendConfig from "./api/frontend-configuration/getFrontendConfig.ts";
 import ConfigContext from "./contexts/ConfigContext.ts";
-
-function RedirectToLogin({
-    isAuthenticated,
-}: {
-    isAuthenticated: boolean;
-}): null {
-    const navigate = useNavigate();
-    const wasAuthenticated = React.useRef<boolean>(false);
-
-    React.useEffect(() => {
-        if (wasAuthenticated.current && !isAuthenticated) {
-            navigate("/", { replace: true });
-        }
-        wasAuthenticated.current = isAuthenticated;
-    }, [isAuthenticated, navigate]);
-
-    return null;
-}
+import {
+    RedirectToLogin,
+    ReturnToTarget,
+} from "./components/AuthenticationRedirects.tsx";
 
 export default function App() {
     const systemPrefersDarkMode = useMediaQuery("(prefers-color-scheme: dark)");
@@ -226,6 +212,7 @@ export default function App() {
     return (
         <BrowserRouter basename={import.meta.env.BASE_URL}>
             <RedirectToLogin isAuthenticated={authContextData !== null} />
+            <ReturnToTarget isAuthenticated={authContextData !== null} />
             <ThemeProvider theme={theme}>
                 <AuthContext.Provider value={authContextData}>
                     <ConfigContext.Provider value={configContextData}>

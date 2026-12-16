@@ -27,6 +27,7 @@ import AndromedaManager from "./andromeda/AndromedaManager.tsx";
 import SystemStatusManager from "./SystemStatusManager.tsx";
 import WorkflowManager from "./workflow-manager/WorkflowManager.tsx";
 import ServiceCatalog from "./service-catalog/ServiceCatalog.tsx";
+import AccountRequests from "./account-requests/AccountRequests.tsx";
 
 export default function Service({
     serviceId,
@@ -90,6 +91,8 @@ export default function Service({
             return <WorkflowManager />;
         case "ServiceCatalog":
             return <ServiceCatalog />;
+        case "AccountRequests":
+            return <AccountRequests />;
         default:
             return <>{serviceId}</>;
     }

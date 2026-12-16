@@ -1,3 +1,4 @@
+import ConfirmDialog from "../../../ConfirmDialog.tsx";
 // React imports
 import React from "react";
 
@@ -6,10 +7,6 @@ import {
     Box,
     Button,
     CircularProgress,
-    Dialog,
-    DialogActions,
-    DialogContent,
-    DialogTitle,
     Fab,
     Fade,
     FormControl,
@@ -779,33 +776,14 @@ export default function ComputeProjectMembers({
                         computeProjectId={computeProjectId}
                         addMembers={addMembers}
                     />
-                    <Dialog
+                    <ConfirmDialog
                         open={memberToRemove !== null}
+                        title="Remove member from compute project"
+                        description={`Are you sure you want to remove ${memberToRemove !== null ? personFullName(memberToRemove) : ""} from the compute project ${computeProjectId}?`}
+                        actionLabel="Remove"
                         onClose={() => setMemberToRemove(null)}
-                    >
-                        <DialogTitle>
-                            Remove member from compute project
-                        </DialogTitle>
-                        <DialogContent>
-                            Are you sure you want to remove{" "}
-                            {memberToRemove !== null
-                                ? personFullName(memberToRemove)
-                                : ""}{" "}
-                            from the compute project {computeProjectId}?
-                        </DialogContent>
-                        <DialogActions>
-                            <Button onClick={() => setMemberToRemove(null)}>
-                                Cancel
-                            </Button>
-                            <Button
-                                variant="contained"
-                                color="error"
-                                onClick={removeMember}
-                            >
-                                Remove
-                            </Button>
-                        </DialogActions>
-                    </Dialog>
+                        onConfirm={removeMember}
+                    />
                 </Box>
             </Box>
             <Fade in={showScrollButton}>

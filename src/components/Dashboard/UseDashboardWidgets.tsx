@@ -14,15 +14,18 @@ import AnalogClock, {
 } from "./widgets/AnalogClock";
 import AssignedTasksWidget from "./widgets/AssignedTasksWidget";
 import ServiceRequestsWidget from "./widgets/ServiceRequestsWidget";
+import AccountRequestsWidget from "./widgets/AccountRequestsWidget";
 
 /**
  * Builds the standard dashboard catalog. Callers must supply the already-known
- * Service Catalog access flag so access-controlled widgets are not omitted.
+ * service access flags so access-controlled widgets are not omitted.
  */
 export function getDashboardWidgets({
     serviceCatalogAccess,
+    accountRequestsAccess,
 }: {
     serviceCatalogAccess: boolean;
+    accountRequestsAccess: boolean;
 }): React.ReactElement {
     return (
         <>
@@ -59,6 +62,17 @@ export function getDashboardWidgets({
                     visible={serviceCatalogAccess}
                 >
                     <ServiceRequestsWidget />
+                </Widget>
+            ) : null}
+            {accountRequestsAccess ? (
+                <Widget
+                    id="account-requests"
+                    name="Account Requests"
+                    description="Review open account requests and approve or deny them."
+                    category="Service"
+                    visible={accountRequestsAccess}
+                >
+                    <AccountRequestsWidget />
                 </Widget>
             ) : null}
         </>

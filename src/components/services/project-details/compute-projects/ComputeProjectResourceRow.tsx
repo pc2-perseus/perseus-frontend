@@ -183,8 +183,7 @@ export default function ComputeProjectResourceRow({
 
     const resourceUnit: string = displayUnit(resource);
 
-    // combined [used, maxUsed] of this resource and its children, undefined
-    // while the usage is still loading and null if there is no usage data
+    // Combined usage of this resource and its children, based on raw entries.
     function subtreeUsage(): [
         number | null | undefined,
         number | null | undefined,
@@ -241,10 +240,20 @@ export default function ComputeProjectResourceRow({
         }
         if (
             value === null ||
-            (value === 0 && maxUsed === 0) ||
-            resourceValues.length === 0
+            (value === 0 && maxUsed === 0 && resourceValues.length > 0)
         ) {
             return <i>no data available</i>;
+        }
+
+        const formattedValue: string = formatNumber(
+            displayValue(value, resource)
+        );
+        if (resourceValues.length === 0) {
+            return (
+                <>
+                    {formattedValue} {resourceUnit}
+                </>
+            );
         }
 
         // all values of one row share the same phase
@@ -254,17 +263,14 @@ export default function ComputeProjectResourceRow({
             0
         );
 
-        const formattedValue: string = formatNumber(
-            displayValue(value, resource)
-        );
-
         let usedPercent: number = 0;
 
         let indicatorPercent: number = 0;
 
         switch (resource?.resource_type) {
             case "cumulative":
-                usedPercent = (value / max) * 100;
+                usedPercent =
+                    max === 0 && value === 0 ? 0 : (value / max) * 100;
                 indicatorPercent =
                     ((Math.min(
                         Date.now(),
@@ -276,9 +282,12 @@ export default function ComputeProjectResourceRow({
                     100;
                 break;
             case "snapshot":
-                usedPercent = (value / max) * 100;
+                usedPercent =
+                    max === 0 && value === 0 ? 0 : (value / max) * 100;
                 indicatorPercent =
-                    maxUsed !== null && maxUsed !== undefined
+                    maxUsed !== null &&
+                    maxUsed !== undefined &&
+                    (max !== 0 || maxUsed !== 0)
                         ? (maxUsed / max) * 100
                         : 0;
         }
@@ -780,28 +789,34 @@ export default function ComputeProjectResourceRow({
                         : ""}
                 </TableCell>
                 <TableCell sx={{ borderBottom: "none" }}>
-                    {realValue(subtreeResourceValues)}
+                    {subtreeResourceValues.length > 0
+                        ? realValue(subtreeResourceValues)
+                        : "–"}
                 </TableCell>
                 <TableCell sx={{ borderBottom: "none" }}>
                     {usageValue(subtreeResourceValues, used)}
                 </TableCell>
 
                 <TableCell sx={{ borderBottom: "none" }}>
-                    <IconButton
-                        size="small"
-                        onClick={() => setShowEntity(!showEntity)}
-                        sx={{
-                            float: "right",
-                            height: "24px",
-                            width: "24px",
-                        }}
-                    >
-                        {showEntity ? (
-                            <KeyboardArrowUpIcon />
-                        ) : (
-                            <KeyboardArrowDownIcon />
-                        )}
-                    </IconButton>
+                    {grantedResourceValue !== undefined || hasChildren ? (
+                        <IconButton
+                            size="small"
+                            onClick={() => setShowEntity(!showEntity)}
+                            sx={{
+                                float: "right",
+                                height: "24px",
+                                width: "24px",
+                            }}
+                        >
+                            {showEntity ? (
+                                <KeyboardArrowUpIcon />
+                            ) : (
+                                <KeyboardArrowDownIcon />
+                            )}
+                        </IconButton>
+                    ) : (
+                        ""
+                    )}
                 </TableCell>
             </TableRow>
             {grantedResourceValue !== undefined ? (

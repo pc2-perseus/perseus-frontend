@@ -20,7 +20,7 @@ import getServiceCatalogAvailableItems from "../../../api/service-catalog/getSer
 import getServiceCatalogItems from "../../../api/service-catalog/getServiceCatalogItems.ts";
 import LoadingBar from "../../LoadingBar.tsx";
 import NavigationItemIcon from "../../NavigationItemIcon.tsx";
-import SystemStatusConfirmDialog from "../system-status/SystemStatusConfirmDialog.tsx";
+import ConfirmDialog from "../../ConfirmDialog.tsx";
 import ServiceCatalogAvailableItem from "../../../interfaces/serviceCatalog/ServiceCatalogAvailableItem.ts";
 import ServiceCatalogItem from "../../../interfaces/serviceCatalog/ServiceCatalogItem.ts";
 
@@ -307,7 +307,7 @@ export default function ServiceCatalogAvailableItems({
                     </Stack>
                 ) : null}
             </AccordionDetails>
-            <SystemStatusConfirmDialog
+            <ConfirmDialog
                 open={pendingChange !== null}
                 title={`${pendingChange?.enabled ? "Enable" : "Disable"} service`}
                 description={

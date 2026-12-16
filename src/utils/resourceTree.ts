@@ -19,6 +19,34 @@ function parentOf(
     return resources.find((r) => r._id === resource.parent_oid);
 }
 
+export function isDescendantOfAnyResource(
+    resourceId: string,
+    ancestorIds: string[],
+    resources: Resource[]
+): boolean {
+    const ancestorIdSet: Set<string> = new Set(ancestorIds);
+    const visited: Set<string> = new Set();
+    let ancestor: Resource | undefined = parentOf(
+        resources.find((resource) => resource.id === resourceId),
+        resources
+    );
+
+    while (ancestor !== undefined) {
+        if (ancestorIdSet.has(ancestor.id)) {
+            return true;
+        }
+
+        const identity: string = ancestor._id ?? ancestor.id;
+        if (visited.has(identity)) {
+            return false;
+        }
+        visited.add(identity);
+        ancestor = parentOf(ancestor, resources);
+    }
+
+    return false;
+}
+
 function compareRoots(
     n1: ResourceTreeNode,
     n2: ResourceTreeNode,

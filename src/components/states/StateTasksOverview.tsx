@@ -4,12 +4,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import Slide from "@mui/material/Slide";
 
 // MUI imports
-import {
-    Alert,
-    Divider,
-    List,
-    Snackbar,
-} from "@mui/material";
+import { Alert, Divider, List, Snackbar } from "@mui/material";
 
 // Custom imports
 import getTasks from "../../api/getTasks.ts";
@@ -112,11 +107,11 @@ export default function StateTasksOverview({
                 autoHideDuration={6000}
                 onClose={() => setAssignmentError(null)}
                 slots={{
-                    transition: Slide
+                    transition: Slide,
                 }}
-                slotProps= {{
+                slotProps={{
                     transition: {
-                        direction: "up"
+                        direction: "up",
                     },
                 }}
             >
